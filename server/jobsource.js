@@ -1,5 +1,5 @@
 // Real job listings for the Doomscroll feed.
-// Runs inside the Expo dev server (see metro.config.js) so the browser never hits CORS
+// Runs inside server.js so the browser never hits CORS
 // and API keys never ship to the browser.
 //
 // Sources, in order:
