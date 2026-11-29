@@ -6,7 +6,7 @@ import { searchMarket } from '../jobs.js';
 import { inferReq, matchRole } from '../match.js';
 import { reachable } from '../places.js';
 import { state, roles, getBiz, myApps, toggleSave, updateSeeker } from '../store.js';
-import { esc, scoreBadge } from '../ui.js';
+import { esc, safeUrl, scoreBadge } from '../ui.js';
 
 let field = null; // which career's jobs to show (defaults to the seeker's own)
 let sub = 'all'; // sub-specialty chip within that career
@@ -115,7 +115,7 @@ function lockedInRoles(p) {
 function roleRow({ r, b, m, reach, applied }) {
   return `
   <div class="jrow lockedin">
-    <span class="logo-tile sm">${b.logo}</span>
+    <span class="logo-tile sm">${esc(b.logo)}</span>
     <div class="grow">
       <div class="jt">${esc(r.title)} <span class="spill lime">🔒 LockedIn</span></div>
       <div class="dim small">${esc(b.name)} · ${esc(reach.label)} · ${esc(r.pay || '')}</div>
@@ -140,7 +140,7 @@ function jobRow({ job, m }) {
     <div class="jside">${scoreBadge(m.score)}
       <div class="row gap8">
         <button class="chip fx" data-action="bSave" data-id="${esc(job.id)}" title="${saved ? 'Remove from saved' : 'Save to your inbox'}">${saved ? '❤️' : '🤍'}</button>
-        <a class="chip fx" href="${esc(job.url)}" target="_blank" rel="noopener">Open ↗</a>
+        <a class="chip fx" href="${esc(safeUrl(job.url))}" target="_blank" rel="noopener">Open ↗</a>
       </div></div>
   </div>`;
 }

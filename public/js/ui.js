@@ -2,8 +2,13 @@
 import { isMuted, play, setMuted } from './sfx.js';
 
 /** Always escape anything that came from a user or an API before putting it in HTML. */
+/** Escape text for safe use inside HTML (element content or a quoted attribute). Use it on every string that
+ *  didn't come from this codebase: names, job listings, AI replies, imported resumes. */
 export const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/** Only http(s) links may become an href; anything else (javascript:, data:) becomes '#'. Pair with esc(). */
+export const safeUrl = (u) => (/^https?:\/\//i.test(String(u ?? '').trim()) ? String(u).trim() : '#');
 
 export const clamp = (n, a = 0, b = 100) => Math.max(a, Math.min(b, n));
 export const scoreColor = (s) => (s >= 75 ? 'var(--lime)' : s >= 55 ? 'var(--warn)' : 'var(--bad)');

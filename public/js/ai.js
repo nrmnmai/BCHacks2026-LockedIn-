@@ -16,8 +16,9 @@ export async function serverStatus() {
 }
 
 /**
- * Run an AI task. Always resolves with a result; `_ai` tells you whether Claude produced it.
- * Tasks: soulSearch, dreamJob, test, interviewQuestions, interviewAck, interviewScore, resumeReview, rankNotes
+ * Run an AI task. Always resolves with a result: `_ai` is true when the AI (Gemini or Claude) produced it, false for the built-in fallback.
+ * Tasks: soulSearch, dreamJob, dreamFollowUp, test, interviewQuestions, interviewAck, interviewScore, resumeReview,
+ * resumeParse, jobAgent, applyPacket, rankNotes (the whitelist is TASKS in server/ai.js).
  */
 export async function ai(task, input) {
   const s = await serverStatus();

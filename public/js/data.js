@@ -1,3 +1,5 @@
+// Static app data: the 12 skills, the 4 work-style traits, the 5 career fields, demo businesses and roles.
+// Plain data only; edit here to add a field, skill or demo company.
 const SKILLS = [
   "Communication",
   "Problem Solving",

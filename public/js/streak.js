@@ -1,8 +1,16 @@
-const todayNum = () => Math.floor((Date.now() - (/* @__PURE__ */ new Date()).getTimezoneOffset() * 6e4) / 864e5);
+// Daily streaks, ranks, milestones and the activity calendar on the Profile tab. Pure functions (unit-tested).
+/** Today as a whole day number in the user's local time zone (days since 1970-01-01). Used as the key for streaks. */
+const todayNum = () => Math.floor((Date.now() - (new Date()).getTimezoneOffset() * 6e4) / 864e5);
 const dateOf = (d) => new Date(d * 864e5);
 const weekdayLetter = (d) => "SMTWTFS"[dateOf(d).getUTCDay()];
+/**
+ * Streak math, Duolingo-style.
+ * A day counts if a task was done (active) or a streak freeze covered it (frozen).
+ * The current streak may end yesterday (today isn't over yet); it's "at risk" until today has a task.
+ * @returns {{current: number, longest: number, doneToday: boolean, atRisk: boolean}}
+ */
 function computeStreak(active, frozen, today) {
-  const covered = /* @__PURE__ */ new Set([...active, ...frozen]);
+  const covered = new Set([...active, ...frozen]);
   const doneToday = active.includes(today);
   let d = covered.has(today) ? today : today - 1;
   let current = 0;
@@ -20,6 +28,7 @@ function computeStreak(active, frozen, today) {
   }
   return { current, longest, doneToday, atRisk: !doneToday && current > 0 };
 }
+/** Streak ranks shown on the profile, by minimum streak length in days. */
 const RANKS = [
   { name: "Spark", min: 0, emoji: "\u2728", color: "#8A96A3" },
   { name: "Ember", min: 3, emoji: "\u{1F56F}\uFE0F", color: "#FFB020" },
@@ -30,6 +39,7 @@ const RANKS = [
 ];
 const rankFor = (streak) => [...RANKS].reverse().find((r) => streak >= r.min);
 const nextRank = (streak) => RANKS.find((r) => r.min > streak);
+/** Streak badges (days needed to unlock each). */
 const MILESTONES = [
   { days: 3, emoji: "\u{1F949}", name: "Warm-up" },
   { days: 7, emoji: "\u{1F5D3}\uFE0F", name: "One week" },
@@ -39,6 +49,7 @@ const MILESTONES = [
   { days: 100, emoji: "\u{1F3C6}", name: "Century" },
   { days: 365, emoji: "\u{1F451}", name: "One year" }
 ];
+/** Demo friends for the streak leaderboard. */
 const FRIENDS = [
   { name: "Maya L.", emoji: "\u{1FA7A}", streak: 41 },
   { name: "Jordan P.", emoji: "\u{1F4BB}", streak: 22 },
@@ -46,6 +57,7 @@ const FRIENDS = [
   { name: "Sam O.", emoji: "\u{1F527}", streak: 9 },
   { name: "Leo M.", emoji: "\u{1F3A8}", streak: 4 }
 ];
+/** A believable past streak for a new demo profile, so the calendar and stats aren't empty. */
 function seedHistory(today) {
   const activeDays = [];
   const frozenDays = [today - 6];

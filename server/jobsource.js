@@ -1,12 +1,15 @@
-// Real job listings for the Doomscroll feed.
-// Runs inside server.js so the browser never hits CORS
-// and API keys never ship to the browser.
+// Real job listings for Doomscroll, Browse and the Job Agent.
+// Runs inside server.js so the browser never hits CORS and API keys never ship to the browser.
+// Every listing is normalised to one shape: { id, field, title, company, location, pay, description, url, via }.
 //
 // Sources, in order:
 //   1. Adzuna  (all careers, Canada by default)  needs free keys in .env
 //   2. Jobicy + Arbeitnow (no key needed)        mostly remote / tech / business roles
 // Jobicy asks for credit and that "apply" goes to the original listing, which the app does.
 
+const { send, safeUrl } = require('./http');
+
+/** The only accepted `field` values (also the app's five careers), with the search term used for each. */
 const FIELD_QUERY = {
   tech: 'software developer',
   health: 'nurse',
@@ -15,6 +18,7 @@ const FIELD_QUERY = {
   trades: 'electrician',
 };
 
+/** Turn an HTML job description into plain text (max 700 chars). The browser escapes it again before display. */
 const strip = (html) =>
   String(html || '')
     .replace(/<[^>]*>/g, ' ')
@@ -26,6 +30,7 @@ const strip = (html) =>
     .trim()
     .slice(0, 700);
 
+/** GET a JSON API with an 8 s timeout. */
 async function getJSON(url, ms = 8000) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
@@ -55,7 +60,7 @@ async function adzuna(field, page) {
     location: (r.location && r.location.display_name) || '',
     pay: r.salary_min && r.salary_max ? `${k(r.salary_min)}-${k(r.salary_max)}` : r.salary_min ? k(r.salary_min) : 'Pay not listed',
     description: strip(r.description),
-    url: r.redirect_url,
+    url: safeUrl(r.redirect_url),
     via: 'Adzuna',
   }));
 }
@@ -75,7 +80,7 @@ async function jobicy(field, cursor) {
         ? `${k(j.annualSalaryMin)}-${k(j.annualSalaryMax)}${j.salaryCurrency && j.salaryCurrency !== 'USD' ? ' ' + j.salaryCurrency : ''}`
         : 'Pay not listed',
     description: strip(j.jobExcerpt && j.jobExcerpt.length > 120 ? j.jobExcerpt : j.jobDescription),
-    url: j.url,
+    url: safeUrl(j.url),
     via: 'Jobicy',
   }));
   return { jobs, next: data.hasMore ? data.nextCursor : null };
@@ -95,16 +100,25 @@ async function arbeitnow(field, page) {
       location: j.remote ? `Remote · ${j.location || ''}` : j.location || '',
       pay: 'Pay not listed',
       description: strip(j.description),
-      url: j.url,
+      url: safeUrl(j.url),
       via: 'Arbeitnow',
     }))
     .filter((j) => !looksGerman(`${j.title} ${j.description}`));
 }
 
 // Small in-memory cache so scrolling back and forth doesn't hammer the free APIs.
+// Keys are only ever built from whitelisted values, and the cache is capped, so it can't grow without bound.
 const cache = new Map();
 const TTL = 10 * 60 * 1000;
+const MAX_ENTRIES = 300;
+const MAX_PAGE = 50;
 
+function remember(key, value) {
+  if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value); // drop the oldest entry
+  cache.set(key, { at: Date.now(), value });
+}
+
+/** Listings for one career and page: Adzuna if keys are set and it answers, else Jobicy + Arbeitnow mixed together. */
 async function fetchJobs(field, page, cursor) {
   const key = `${field}|${page}|${cursor || ''}`;
   const hit = cache.get(key);
@@ -137,25 +151,26 @@ async function fetchJobs(field, page, cursor) {
       errors,
     };
   }
-  if (value.jobs.length) cache.set(key, { at: Date.now(), value });
+  value.jobs = value.jobs.filter((j) => j.url); // a listing without a safe link can't be applied to
+  if (value.jobs.length) remember(key, value);
   return value;
 }
 
-/** Connect-style handler for GET /api/jobs?field=tech&page=1&cursor=... */
+/** GET /api/jobs?field=tech&page=1&cursor=...  Unknown fields fall back to tech; page is clamped to 1-50. */
 async function handleJobs(req, res) {
   const u = new URL(req.url, 'http://localhost');
-  const field = u.searchParams.get('field') || 'tech';
-  const page = Math.max(1, parseInt(u.searchParams.get('page') || '1', 10));
-  const cursor = u.searchParams.get('cursor') || '';
+  const asked = u.searchParams.get('field');
+  const field = Object.hasOwn(FIELD_QUERY, asked || '') ? asked : 'tech';
+  const page = Math.min(MAX_PAGE, Math.max(1, parseInt(u.searchParams.get('page') || '1', 10) || 1));
+  const cursor = (u.searchParams.get('cursor') || '').replace(/[^\w.-]/g, '').slice(0, 64);
   let body;
   try {
     body = await fetchJobs(field, page, cursor);
   } catch (e) {
-    body = { jobs: [], hasMore: false, source: 'none', errors: [String(e && e.message)] };
+    console.warn('[jobs]', e.message);
+    body = { jobs: [], hasMore: false, source: 'none', errors: ['Job sources unavailable'] };
   }
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.end(JSON.stringify(body));
+  send(res, 200, body);
 }
 
-module.exports = { handleJobs, fetchJobs };
+module.exports = { handleJobs, fetchJobs, strip, FIELD_QUERY };

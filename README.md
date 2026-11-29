@@ -4,6 +4,8 @@
 
 Hiring today means hundreds of applications, 6 rounds of interviews, and weeks of silence. LockedIn turns it into **one offer and three short steps**, and everyone gets an answer.
 
+![tests](https://github.com/nrmnmai/BCHacks2026-LockedIn-/actions/workflows/test.yml/badge.svg) · No dependencies · Node 18+ · [Architecture, security and scaling notes →](ARCHITECTURE.md)
+
 ### For job seekers
 - ✅ **Today**: a Duolingo-style daily to-do list of 5-minute tasks aimed at your weakest skills, with XP and streaks. Skills are earned, not claimed.
 - 🔎 **Find a job**, four views in one tab:
@@ -43,12 +45,12 @@ Copy `.env.example` to `.env`, fill in what you have, restart `node server.js`:
 
 | Key | What it powers |
 |---|---|
-| `GEMINI_API_KEY` **or** `ANTHROPIC_API_KEY` | Gemini (free tier) or Claude: Soul Search, AI-written tests, interviewer brain + scoring, resume review, dream job, ranking notes |
+| `GEMINI_API_KEY` **or** `ANTHROPIC_API_KEY` | Gemini (free tier) or Claude: Soul Search, AI-written tests, the interviewer's questions and scoring, ranking notes, resume import and review, the dream-job quiz, and the Job Agent's picks and cover notes |
 | `TAVUS_API_KEY` + `TAVUS_FACE_ID` | Optional photoreal, real-time AI human interviewer (pick a stock face in the Tavus dashboard) |
-| `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | Real jobs in every career for Doomscroll |
+| `ADZUNA_APP_ID` + `ADZUNA_APP_KEY` | Optional (paid): local jobs in every career. Without it, the free Jobicy + Arbeitnow feeds are used |
 
 Every feature has a **built-in fallback**, so the demo works with no keys at all. Results show a badge: `✨ Gemini` / `✨ Claude` or `⚙️ built-in`.
-Keys stay on the server and never reach the browser. Never commit `.env`.
+Keys stay on the server and never reach the browser; `.env` is git-ignored. AI calls are rate limited per user to protect your quota.
 
 ## 3-minute demo script
 
@@ -60,26 +62,40 @@ Keys stay on the server and never reach the browser. Never commit `.env`.
 
 Tip: Profile → **Reset demo data** gives you a clean start before presenting.
 
+## Tests and quality
+
+```
+npm test        # 24 tests: server security, API input checks, matching, streaks, AI fallbacks (Node 22+)
+npm run check   # syntax check of the server files
+```
+
+The tests need no network or API keys: outside services are replaced with fakes. They also run on every push (GitHub Actions, see `.github/workflows/test.yml`).
+How the app is secured, how it stays up when services fail, and what would change at scale: [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## Project structure
 
 ```
-server.js                 serves /public + API routes (no dependencies)
-server/ai.js              AI prompts for every task (Gemini or Claude, returns JSON)
+server.js                 route table, static files (path-traversal safe), security headers. No dependencies
+server/http.js            shared helpers: size-capped JSON bodies, rate limiter, URL sanitiser
+server/ai.js              the 12 AI tasks (a whitelist of prompts), Gemini or Claude, JSON replies
+server/jobsource.js       real jobs: Jobicy + Arbeitnow (or Adzuna), cleaned, cached, links checked
 server/tavus.js           optional real-time AI human interviewer
-server/jobsource.js       real jobs (Adzuna, or Jobicy + Arbeitnow)
+test/                     npm test: server + security tests, core logic tests
+ARCHITECTURE.md           diagrams, security model, reliability, scaling plan
 public/index.html         the one HTML page
 public/css/styles.css     the whole design system
 public/js/
   app.js                  entry: picks the screen, renders, routes clicks, runs the hiring clock
   store.js                ALL state + actions, including the hiring pipeline
-  ui.js                   helpers: esc(), avatar(), stepper(), modal(), shell(), toast(), burst()
+  ui.js                   helpers: esc(), safeUrl(), avatar(), stepper(), modal(), shell(), toast(), burst()
   ai.js / ai-fallback.js  AI client + built-in versions of every AI task
   mascot.js               Lockie (SVG) + tips
   lockfit.js              puzzle-piece match animation
   map.js / places.js      mini maps with travel radius + city distances
   people.js               demo candidates, managers, photos
   resume-import.js        reads PDF / Word / text resumes in the browser
-  data.js tasks.js career.js streak.js match.js jobs.js sfx.js
+  match.js                fit scores: skills + work style (unit-tested)
+  data.js tasks.js career.js streak.js jobs.js sfx.js
   screens/
     welcome.js today.js matches.js doomscroll.js browse.js agent.js career.js resume.js inbox.js profile.js
     dream-quiz.js                 the dream-job quiz
@@ -97,7 +113,7 @@ Each file in `public/js/screens/` exports `render()` (returns an HTML string) an
 ```
 
 Change data through `store.js` (or edit `state` and call `commit()`); the page re-renders.
-Wrap user/API text in `esc()`. Add class `fx` to clickable things for the glow, squish and sound.
+Wrap every outside string (names, job listings, AI replies) in `esc()` and outside links in `safeUrl()`. Add class `fx` to clickable things for the glow, squish and sound.
 
 ## Credits
 

@@ -5,7 +5,8 @@ import { POOL, BUSINESSES, sk } from './data.js';
 
 export const W = (n) => `https://randomuser.me/api/portraits/women/${n}.jpg`;
 export const M = (n) => `https://randomuser.me/api/portraits/men/${n}.jpg`;
-export const cover = (seed, w = 1200, h = 420) => `https://picsum.photos/seed/${encodeURIComponent(seed)}/${w}/${h}`;
+// encodeURIComponent leaves ' ( ) unescaped; encode them too, since this URL goes inside a CSS url('...') in a style attribute.
+export const cover = (seed, w = 1200, h = 420) => `https://picsum.photos/seed/${encodeURIComponent(seed).replace(/['()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}/${w}/${h}`;
 /** Inline style for a cover photo with a designed gradient underneath (shows if the photo can't load). */
 export const coverStyle = (seed, w, h) => `background-image:url('${cover(seed, w, h)}'),linear-gradient(135deg,#1b2a05,#0d1a24 60%,#0a2433)`;
 

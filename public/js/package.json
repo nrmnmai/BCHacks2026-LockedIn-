@@ -1,0 +1,4 @@
+{
+  "//": "Tells Node that the browser code in this folder is ES modules, so the tests in /test can import it.",
+  "type": "module"
+}

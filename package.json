@@ -1,11 +1,15 @@
 {
   "name": "lockedin",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "LinkedIn's afterlife: daily career reps, perfect matches, and a doomscroll feed of real jobs.",
+  "description": "LinkedIn's afterlife: daily skill reps, an AI job agent, and AI-assisted hiring in 3 short steps.",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test": "node --test \"test/*.test.*\"",
+    "check": "node --check server.js && node --check server/ai.js && node --check server/http.js && node --check server/jobsource.js && node --check server/tavus.js"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18.17"
+  }
 }

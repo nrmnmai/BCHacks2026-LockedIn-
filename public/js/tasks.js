@@ -1,5 +1,10 @@
+// The daily grind: picks today's practice tasks from the person's weakest skills.
 import { fieldOf } from './data.js';
 const TIER_NAMES = ["Beginner", "Intermediate", "Advanced"];
+/**
+ * Practice tasks per skill, in three difficulty tiers (Beginner, Intermediate, Advanced), two options each.
+ * Each is designed to take 10-20 minutes and to be something you actually do, not a quiz.
+ */
 const TASKS = {
   Coding: [
     ["Solve 2 easy LeetCode problems (arrays or strings)", "Build or fix one small feature in a personal project"],
@@ -62,14 +67,20 @@ const TASKS = {
     ["Plan a job-site hazard assessment for a made-up job", "Write step-by-step procedures for a task you know well"]
   ]
 };
+/** One career habit added to every day's list, rotating daily. */
 const UNIVERSAL = [
   { skill: "Writing", text: "Add one measurable result to a resume bullet" },
   { skill: "Communication", text: "Message one person in your field and ask about their work" },
   { skill: "Communication", text: "Follow 3 people or companies you admire and note what they do well" },
   { skill: "Problem Solving", text: "Read one industry article and write 2 takeaways" }
 ];
+/** Skill level 0-2.9 -> Beginner tasks, 3-3.9 -> Intermediate, 4+ -> Advanced. */
 const tierFor = (level) => level < 3 ? 0 : level < 4 ? 1 : 2;
 const MINUTES = [10, 15, 20];
+/**
+ * Today's to-do list: one task for each of the person's 3 weakest skills in their field, at the right difficulty,
+ * plus one universal career habit. The same day always gives the same list (it rotates by day number).
+ */
 function dailyTasks(field, skills, day) {
   const weakest = [...fieldOf(field).skills].sort((a, b) => skills[a] - skills[b]).slice(0, 3);
   const tasks = weakest.map((skill, i) => {

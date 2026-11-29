@@ -1,5 +1,19 @@
 // All app state lives here, in one plain object, saved to localStorage.
 // Screens read `state`, call the action functions below, and the app re-renders on commit().
+//
+// The hiring pipeline is a list of applications (state.apps), one per (role, candidate). Each moves through:
+//
+//   interested ─▶ offered ─▶ matched ─▶ tested ─▶ interviewed ─▶ final ─▶ hired
+//   (seeker      (employer   (accepted  (step 1:   (step 2: AI     (step 3:  (on the
+//    said hi)     sent a      within     AI-written video          one live  employer's
+//                 LockedIn    3 days)    test)      interview)     call)     Team tab)
+//                 offer)
+//
+//   Side exits: declined / expired (offer not accepted in 3 days), passed (not chosen), superseded (a real offer
+//   replaced a seeker's "interested"). Every exit sends the candidate a message: nobody gets ghosted.
+//
+// Demo candidates and businesses move along on their own in tick(), driven by a clock that "Skip ahead 1 day"
+// can fast-forward (state.clockOffset), so the whole 3-day flow can be shown in a couple of minutes.
 import { baseSkills, BUSINESSES, LEVEL_XP, ROLES, TRAITS } from './data.js';
 import { PATHS, seedGoals } from './career.js';
 import { matchRole } from './match.js';
@@ -40,13 +54,18 @@ export const state = load();
 const listeners = new Set();
 export const subscribe = (fn) => listeners.add(fn);
 
-/** Save and re-render. Call after every change to `state`. */
-export function commit() {
+/** Write state to localStorage. Never throws: if storage is full or blocked (private mode), the app keeps working in memory. */
+function persist() {
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
-    // storage full/blocked: the demo still works in memory
+    // storage full/blocked: keep going in memory
   }
+}
+
+/** Save and re-render. Call after every change to `state`. */
+export function commit() {
+  persist();
   listeners.forEach((fn) => fn());
 }
 
@@ -95,10 +114,12 @@ export const candById = (id) => (id === 'me' ? meCandidate() : candidateById(id)
 
 export const appsFor = (roleId) => state.apps.filter((a) => a.roleId === roleId);
 export const myApps = () => state.apps.filter((a) => a.candId === 'me');
+/** Ranking score: written test 35% + AI interview 35% + LockFit fit 30% (null until both steps are done). */
 export const totalScore = (a) => (a.test && a.interview ? Math.round(a.test.score * 0.35 + a.interview.score * 0.35 + a.fit * 0.3) : null);
 
 // ---------------------------------------------------------------- navigation
 
+/** Switch the seeker's tab (re-renders). */
 export function setTab(tab) {
   if (state.mode === 'business') state.bizTab = tab;
   else state.tab = tab;
@@ -110,18 +131,21 @@ export function leave() {
   commit();
 }
 
+/** Wipe all saved data and start over (Profile → Reset demo data). */
 export function resetDemo() {
   localStorage.removeItem(KEY);
   Object.assign(state, fresh());
   commit();
 }
 
+/** Add a message to the seeker's Inbox (newest first). */
 function message(m) {
   state.inbox.unshift({ id: nid('msg'), at: now(), ...m });
 }
 
 // ---------------------------------------------------------------- onboarding
 
+/** Create the job-seeker profile: starter skills, a seeded streak history, goals and today's tasks. */
 export function startSeeker(name, field, city = 'Vancouver') {
   const prev = state.seeker;
   if (prev && prev.field === field) {
@@ -159,6 +183,7 @@ export function startSeeker(name, field, city = 'Vancouver') {
   commit();
 }
 
+/** Create the employer's business profile and switch to the employer side. */
 export function startBusiness(b) {
   state.myBiz = { ...state.myBiz, ...b, id: 'mine', verified: false, team: state.myBiz?.team || starterTeam() };
   state.mode = 'business';
@@ -190,7 +215,7 @@ export function ensurePlan() {
   }
   p.plan = { day, tasks: dailyTasks(p.field, p.skills, day) };
   p.doneToday = [];
-  localStorage.setItem(KEY, JSON.stringify(state));
+  persist();
 }
 
 export function solve(taskId) {
@@ -237,11 +262,7 @@ export function unsolve(taskId) {
 
 /** Save without re-rendering (used while typing in the resume, so the cursor doesn't jump). */
 export function saveQuiet() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    // storage blocked: keep going in memory
-  }
+  persist();
 }
 
 export function setSeekerTrait(trait, v) {
@@ -348,6 +369,7 @@ export function removeGoal(id) {
 
 // ---------------------------------------------------------------- saved jobs (Doomscroll)
 
+/** Save or unsave a job listing (shown in the Inbox). Returns true if it's now saved. */
 export function toggleSave(job) {
   const has = state.saved.some((j) => j.id === job.id);
   state.saved = has ? state.saved.filter((j) => j.id !== job.id) : [job, ...state.saved];
@@ -440,6 +462,7 @@ export function expressInterest(roleId) {
   commit();
 }
 
+/** Candidate accepts a LockedIn offer: it becomes a LockFit match and the written test unlocks. */
 export function acceptOffer(appId) {
   const a = state.apps.find((x) => x.id === appId);
   if (!a || a.stage !== 'offered') return;
@@ -449,6 +472,7 @@ export function acceptOffer(appId) {
   commit();
 }
 
+/** Candidate declines an offer; the employer is told and the application leaves the pipeline. */
 export function declineOffer(appId) {
   const a = state.apps.find((x) => x.id === appId);
   if (!a) return;
@@ -458,6 +482,7 @@ export function declineOffer(appId) {
   commit();
 }
 
+/** Step 1 done: store the written-test result ({ score, ... }). */
 export function completeTest(appId, result) {
   const a = state.apps.find((x) => x.id === appId);
   if (!a) return;
@@ -466,6 +491,7 @@ export function completeTest(appId, result) {
   commit();
 }
 
+/** Step 2 done: store the AI interview scores and feedback; the app is now ranked. */
 export function completeInterview(appId, result) {
   const a = state.apps.find((x) => x.id === appId);
   if (!a) return;
@@ -476,6 +502,7 @@ export function completeInterview(appId, result) {
   commit();
 }
 
+/** Step 3 done: the live call happened; store the employer's culture-fit rating and notes. */
 export function completeFinal(appId, result) {
   const a = state.apps.find((x) => x.id === appId);
   if (!a) return;
@@ -486,6 +513,7 @@ export function completeFinal(appId, result) {
 
 // ---------------------------------------------------------------- employer side
 
+/** Save an employer's Soul Search (their vision + the AI-built profile). Each search becomes an open role. */
 export function createSearch(vision, profile, pay = '') {
   const s = { id: nid('srch'), vision, profile, pay, createdAt: now() };
   state.searches.unshift(s);
@@ -499,6 +527,7 @@ export function deleteSearch(id) {
   commit();
 }
 
+/** Employer sends LockedIn offers to the chosen LockFit candidates (each gets 3 days to accept). */
 export function sendOffers(searchId, candIds) {
   candIds.forEach((cid, i) => sendOffer('mine', searchId, cid, { quiet: true, index: i }));
   play('send');
@@ -586,6 +615,7 @@ export function markCallDone(appId, rating = 4, notes = '') {
   commit();
 }
 
+/** Hire: the candidate joins the employer's Team, and everyone else still in that role hears back. */
 export function hire(appId) {
   const a = state.apps.find((x) => x.id === appId);
   if (!a) return;
@@ -603,6 +633,7 @@ export function hire(appId) {
   commit();
 }
 
+/** Employer passes on a candidate; they get a kind message and keep their scores for future matches. */
 export function passOn(appId) {
   const a = state.apps.find((x) => x.id === appId);
   if (!a) return;
@@ -616,6 +647,7 @@ export function passOn(appId) {
   commit();
 }
 
+/** Attach the AI's one-line ranking notes ({ candidateId: note }) to the current role's applications. */
 export function setRankNotes(notes) {
   for (const a of state.apps) if (notes[a.candId] && !a.note) a.note = notes[a.candId];
   commit();
@@ -649,7 +681,7 @@ export function skipDay() {
 
 export function clearCelebrate() {
   state.celebrate = null;
-  localStorage.setItem(KEY, JSON.stringify(state));
+  persist();
 }
 
 /**

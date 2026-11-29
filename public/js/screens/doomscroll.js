@@ -5,7 +5,7 @@ import { searchMarket } from '../jobs.js';
 import { inferReq, matchRole } from '../match.js';
 import { play } from '../sfx.js';
 import { state, setTab, toggleSave } from '../store.js';
-import { esc, scoreColor, toast, burst } from '../ui.js';
+import { esc, safeUrl, scoreColor, toast, burst } from '../ui.js';
 
 export const fullBleed = true;
 
@@ -41,12 +41,12 @@ function reelHTML(job, i) {
     <div><span class="pay">${esc(job.pay)}</span></div>
     <div class="about"><div class="kicker" style="margin-bottom:6px">ABOUT THE ROLE</div><p>${esc(job.description)}</p></div>
     <div class="tags mt12">${tags}</div>
-    <a class="apply fx white" href="${esc(job.url)}" target="_blank" rel="noopener noreferrer" data-sound="send">${live ? `Apply on ${esc(job.via || 'site')} ↗` : 'Find this job on Adzuna ↗'}</a>
+    <a class="apply fx white" href="${esc(safeUrl(job.url))}" target="_blank" rel="noopener noreferrer" data-sound="send">${live ? `Apply on ${esc(job.via || 'site')} ↗` : 'Find this job on Adzuna ↗'}</a>
     ${i === 0 ? '<div class="hint">Swipe up for more ↑</div>' : ''}
     <div class="rail-btns">
       <button class="rail-btn ${saved ? 'saved' : ''}" data-action="dsSave" data-id="${esc(job.id)}" data-sound="none"><span>${saved ? '❤️' : '🤍'}</span>${saved ? 'Saved' : 'Save'}</button>
       <button class="rail-btn" data-action="tab" data-tab="today"><span>🎯</span>Train</button>
-      <a class="rail-btn" href="${esc(job.url)}" target="_blank" rel="noopener noreferrer"><span>↗️</span>Open</a>
+      <a class="rail-btn" href="${esc(safeUrl(job.url))}" target="_blank" rel="noopener noreferrer"><span>↗️</span>Open</a>
       <button class="rail-btn" data-action="dsSkip" data-id="${esc(job.id)}"><span>👎</span>Skip</button>
     </div>
     <div class="big-heart">❤️</div>

@@ -1,8 +1,14 @@
+// Career planning data and helpers: the stage ladder per field, the goal timeframes, and progress math.
+/** The three goal timeframes on the Career tab. */
 const HORIZONS = [
   { id: "month", label: "This month", emoji: "\u{1F5D3}\uFE0F" },
   { id: "year", label: "This year", emoji: "\u{1F680}" },
   { id: "five", label: "5 years", emoji: "\u{1F3D4}\uFE0F" }
 ];
+/**
+ * The career ladder for each field: 4 stages, each with the skill levels it needs, typical years and pay (CAD),
+ * and concrete milestones. A person's stage is the highest one whose skill requirements they fully meet.
+ */
 const PATHS = {
   tech: [
     { title: "Aspiring Developer", years: "Start here", pay: "Learning", skills: { Coding: 1, "Problem Solving": 1 }, milestones: ["Finish one beginner course end to end", "Push 3 small projects to GitHub", "Solve 30 easy LeetCode problems"] },
@@ -35,6 +41,7 @@ const PATHS = {
     { title: "Foreman / Business Owner", years: "8+ yrs", pay: "$90-150k+", skills: { "Safety & Trades": 5, Leadership: 4, "Project Management": 3, "Customer Service": 4 }, milestones: ["Lead a crew on a large project", "Get your contractor licence", "Land 5 repeat customers"] }
   ]
 };
+/** Index of the highest stage the person fully qualifies for (stages are climbed in order; 0 = the first). */
 function currentStage(path, skills) {
   let at = 0;
   for (let i = 0; i < path.length; i++) {
@@ -44,12 +51,14 @@ function currentStage(path, skills) {
   }
   return at;
 }
+/** Share (0-1) of a stage's required skill levels the person already has. */
 function stageProgress(stage, skills) {
   const req = Object.entries(stage.skills);
   const got = req.reduce((n, [k, need]) => n + Math.min(skills[k] ?? 0, need), 0);
   const total = req.reduce((n, [, need]) => n + need, 0);
   return total ? got / total : 1;
 }
+/** Starter month / year / 5-year goals for a new user, written from their field's path. */
 function seedGoals(field) {
   const p = PATHS[field];
   return [

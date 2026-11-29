@@ -57,7 +57,7 @@ function offerCard(a) {
   return `
   <div class="card offer-card ${a.stage === 'offered' ? 'lit' : ''} ${a.stage === 'hired' ? 'hired' : ''}">
     <div class="cover" style="${coverStyle(biz.name, 900, 260)}"><div class="cover-fade"></div>
-      <div class="cover-logo">${biz.logo}</div>
+      <div class="cover-logo">${esc(biz.logo)}</div>
     </div>
     <div class="match-head mt12">
       <div class="grow"><div class="h2">${esc(a.roleTitle)}</div><div class="dim">${esc(biz.name)} · 📍 ${esc(biz.city || biz.location)}</div></div>
@@ -71,7 +71,7 @@ function offerCard(a) {
 function roleCard({ role, biz, m, reach, app }) {
   return `
   <div class="card role-card ${m.score >= 75 ? 'lit' : ''}">
-    <div class="cover sm" style="${coverStyle(biz.name + role.title, 700, 200)}"><div class="cover-fade"></div><div class="cover-logo">${biz.logo}</div></div>
+    <div class="cover sm" style="${coverStyle(biz.name + role.title, 700, 200)}"><div class="cover-fade"></div><div class="cover-logo">${esc(biz.logo)}</div></div>
     <div class="match-head mt12">
       <div class="grow"><div class="h2">${esc(role.title)}</div><div class="dim">${esc(biz.name)}${biz.verified ? ' ✔︎' : ''}</div></div>
       ${scoreBadge(m.score)}

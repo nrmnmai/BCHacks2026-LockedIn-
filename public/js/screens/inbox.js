@@ -9,7 +9,7 @@ export function render() {
           (m) => `
       <div class="card ${['interest','offer','hired'].includes(m.kind) ? 'lit' : ''}">
         <div class="msg-head">
-          ${m.photo ? avatar(m.photo, m.from, 40) : `<span class="e">${m.logo}</span>`}
+          ${m.photo ? avatar(m.photo, m.from, 40) : `<span class="e">${esc(m.logo)}</span>`}
           <div class="grow"><div class="h2">${esc(m.from)}</div><div class="dim">Re: ${esc(m.roleTitle)}${m.simulated ? ' · simulated reply (demo)' : ''}</div></div>
           <span style="font-size:20px">${{ offer: '🧩', final: '🎯', hired: '🎉', interest: '🎉' }[m.kind] || '📝'}</span>
         </div>

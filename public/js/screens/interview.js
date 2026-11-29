@@ -6,7 +6,7 @@ import { mascot } from '../mascot.js';
 import { INTERVIEWER } from '../people.js';
 import { play } from '../sfx.js';
 import { completeFinal, completeInterview, getBiz, getRole, state } from '../store.js';
-import { esc, avatar, toast } from '../ui.js';
+import { esc, safeUrl, avatar, toast } from '../ui.js';
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -228,7 +228,7 @@ export async function openInterview(app, mode = 'comms') {
       const data = await r.json();
       if (!r.ok || !data.url) throw new Error(data.error || 'no url');
       tavusId = data.id;
-      host$.querySelector('.tavus-loading').outerHTML = `<iframe class="tavus" src="${esc(data.url)}" allow="camera; microphone; autoplay; display-capture; fullscreen"></iframe>`;
+      host$.querySelector('.tavus-loading').outerHTML = `<iframe class="tavus" src="${esc(safeUrl(data.url))}" allow="camera; microphone; autoplay; display-capture; fullscreen"></iframe>`;
       qCount.textContent = 'Live';
       const transcript = await listen('End interview');
       qa.push({ q: `Full interview covering: ${questions.join(' | ')}`, a: transcript });

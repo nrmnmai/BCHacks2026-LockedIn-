@@ -23,7 +23,7 @@ function teamTab() {
   return `
     <div class="card company-banner" style="${coverStyle(b.name, 1400, 360)}">
       <div class="cover-fade"></div>
-      <div class="banner-inner"><span class="logo-tile">${b.logo}</span><div><div class="h1" style="margin:0">${esc(b.name)}</div><div class="dim">${b.team.length} people · 📍 ${esc(b.city || '')}</div></div></div>
+      <div class="banner-inner"><span class="logo-tile">${esc(b.logo)}</span><div><div class="h1" style="margin:0">${esc(b.name)}</div><div class="dim">${b.team.length} people · 📍 ${esc(b.city || '')}</div></div></div>
     </div>
     ${hired.length ? `<div class="section">🎉 Hired through LockedIn · ${hired.length}</div><div class="team-grid">${hired.map(memberCard).join('')}</div>` : ''}
     <div class="section">Team members</div>
@@ -53,7 +53,7 @@ function companyTab() {
     <div class="grid2">
       <div>
         <div class="card company-card">
-          <div class="cover" style="${coverStyle(b.name, 900, 260)}"><div class="cover-fade"></div><div class="cover-logo">${b.logo}</div></div>
+          <div class="cover" style="${coverStyle(b.name, 900, 260)}"><div class="cover-fade"></div><div class="cover-logo">${esc(b.logo)}</div></div>
           <div class="h2 mt12">${esc(b.name)}</div>
           <div class="dim">${fieldOf(b.field).emoji} ${fieldOf(b.field).name} · ${esc(b.location)}</div>
           <textarea class="input" id="c-about" data-bind="aboutText">${esc(about.text ?? b.about)}</textarea>
@@ -91,10 +91,10 @@ export function render() {
   return shell({
     nav,
     tab,
-    headerRight: `<span class="pill">${b.logo} ${esc(b.name)}</span>`,
+    headerRight: `<span class="pill">${esc(b.logo)} ${esc(b.name)}</span>`,
     sidebarFooter: `<div class="card me-card"><div class="row gap10">${avatar(b.manager?.photo, b.manager?.name || b.name, 38)}<div class="grow"><b>${esc(
       b.manager?.name || b.name
-    )}</b><div class="dim small">${esc(b.manager?.role || 'Hiring')}</div></div></div><div class="dim small mt8">${b.logo} ${esc(b.name)} · ${state.searches.length} search${
+    )}</b><div class="dim small">${esc(b.manager?.role || 'Hiring')}</div></div></div><div class="dim small mt8">${esc(b.logo)} ${esc(b.name)} · ${state.searches.length} search${
       state.searches.length === 1 ? '' : 'es'
     }</div></div>`,
     body,

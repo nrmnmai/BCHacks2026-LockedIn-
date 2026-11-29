@@ -8,7 +8,7 @@ import { inferReq, matchRole } from '../match.js';
 import { mascot } from '../mascot.js';
 import { reachable } from '../places.js';
 import { state, roles, getBiz, myApps, meCandidate, toggleSave, addGoal, updateSeeker, agentApply, agentLog, agentUpdate } from '../store.js';
-import { esc, modal, toast, burst, stagePill } from '../ui.js';
+import { esc, safeUrl, modal, toast, burst, stagePill } from '../ui.js';
 
 let goal = '';
 let running = false;
@@ -220,7 +220,7 @@ async function prepare(item) {
       el.querySelector('#ag-note').select();
       toast('Select the note and copy it (Ctrl/Cmd+C)');
     }
-    if (item.url) window.open(item.url, '_blank', 'noopener');
+    if (safeUrl(item.url) !== '#') window.open(safeUrl(item.url), '_blank', 'noopener');
   };
   el.querySelector('[data-done]').onclick = () => {
     ensureLog('applied');
@@ -239,7 +239,7 @@ function pickCard(k) {
   return `
   <div class="card ag-pick ${b.cls}">
     <div class="row gap12">
-      <span class="logo-tile sm">${k.logo}</span>
+      <span class="logo-tile sm">${esc(k.logo)}</span>
       <div class="grow">
         <div class="jt">${esc(k.title)} ${k.lockedIn ? '<span class="spill lime">🔒 LockedIn</span>' : ''}</div>
         <div class="dim small">${esc(k.company)}${k.location ? ` · ${esc(k.location)}` : ''}${k.pay ? ` · ${esc(k.pay)}` : ''}</div>
@@ -256,7 +256,7 @@ function pickCard(k) {
             : `<button class="btn fx sm" data-action="agApply" data-role="${esc(k.roleId)}">🤖 Apply for me</button>`
           : `<button class="btn fx sm" data-action="agPrep" data-id="${esc(k.id)}">✍️ ${log ? (log.status === 'applied' ? 'Applied · reopen' : 'Reopen application') : 'Prepare application'}</button>
              <button class="chip fx" data-action="agSave" data-id="${esc(k.id)}">${saved ? '❤️ Saved' : '🤍 Save'}</button>
-             ${k.url ? `<a class="chip fx" href="${esc(k.url)}" target="_blank" rel="noopener">Open ↗</a>` : ''}`
+             ${k.url ? `<a class="chip fx" href="${esc(safeUrl(k.url))}" target="_blank" rel="noopener">Open ↗</a>` : ''}`
       }
       ${k.gap ? `<button class="chip fx" data-action="agGoal" data-goal="${esc(`Get ${k.gap.skill} to level ${k.gap.need}`)}">+ Make “${esc(k.gap.skill)} L${k.gap.need}” a goal</button>` : ''}
     </div>

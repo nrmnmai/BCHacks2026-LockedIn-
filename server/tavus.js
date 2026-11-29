@@ -1,12 +1,18 @@
 // Optional: a photoreal, real-time AI interviewer via Tavus (https://tavus.io).
 // Set TAVUS_API_KEY and TAVUS_FACE_ID in .env. Without them, LockedIn uses its built-in interviewer.
-const { readBody, send } = require('./ai');
+const { readBody, send, rateLimiter } = require('./http');
+
+// Each conversation costs Tavus minutes, so starts are limited per client.
+const limit = rateLimiter({ limit: 5, windowMs: 10 * 60 * 1000 });
+const clean = (s, max) => String(s ?? '').replace(/[\r\n]+/g, ' ').slice(0, max);
 
 const configured = () => !!(process.env.TAVUS_API_KEY && (process.env.TAVUS_FACE_ID || process.env.TAVUS_PAL_ID));
 
+/** POST to the Tavus API (15 s timeout) and return the parsed JSON, or throw with Tavus's message. */
 async function tavus(path, body) {
   const r = await fetch(`https://tavusapi.com/v2${path}`, {
     method: 'POST',
+    signal: AbortSignal.timeout(15000),
     headers: { 'x-api-key': process.env.TAVUS_API_KEY, 'content-type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -22,12 +28,16 @@ async function tavus(path, body) {
 /** POST /api/tavus/start { name, title, questions[] } -> { id, url } */
 async function start(req, res) {
   if (!configured()) return send(res, 503, { error: 'Tavus not configured' });
+  const rl = limit(req);
+  if (!rl.ok) return send(res, 429, { error: 'Too many interviews started. Try again later.' }, { 'Retry-After': String(rl.retryAfter) });
   try {
-    const i = await readBody(req);
+    const body0 = await readBody(req, 20 * 1024);
+    // Cap and flatten everything that goes into the interviewer's instructions.
+    const i = { name: clean(body0.name, 60) || 'there', title: clean(body0.title, 100), questions: (Array.isArray(body0.questions) ? body0.questions : []).slice(0, 6).map((q) => clean(q, 300)) };
     const context =
       `You are Ava, a warm, professional interviewer for LockedIn. You are interviewing ${i.name} for the role "${i.title}". ` +
       `This step tests communication. Ask these questions one at a time, listen fully, and give a brief natural acknowledgement after each: ` +
-      (i.questions || []).map((q, n) => `(${n + 1}) ${q}`).join(' ') +
+      i.questions.map((q, n) => `(${n + 1}) ${q}`).join(' ') +
       ` After the last answer, thank them and say the results go straight to the employer. Keep it under 6 minutes.`;
     const body = {
       conversation_name: `LockedIn interview: ${i.name}`,
@@ -50,19 +60,22 @@ async function start(req, res) {
     }
     send(res, 200, { id: data.conversation_id, url: data.conversation_url || data.room_url });
   } catch (e) {
+    if (e.status === 400 || e.status === 413) return send(res, e.status, { error: e.message });
     console.warn('[tavus]', e.message);
-    send(res, 502, { error: e.message });
+    send(res, 502, { error: 'Could not start the interviewer' });
   }
 }
 
 /** POST /api/tavus/end { id } */
 async function end(req, res) {
   try {
-    const { id } = await readBody(req);
-    if (id && configured()) await tavus(`/conversations/${encodeURIComponent(id)}/end`);
+    const { id } = await readBody(req, 4 * 1024);
+    if (typeof id === 'string' && /^[\w-]{1,80}$/.test(id) && configured()) await tavus(`/conversations/${encodeURIComponent(id)}/end`);
     send(res, 200, { ok: true });
   } catch (e) {
-    send(res, 200, { ok: false, error: e.message });
+    // Ending is best-effort: the browser has already left the call.
+    console.warn('[tavus end]', e.message);
+    send(res, 200, { ok: false });
   }
 }
 

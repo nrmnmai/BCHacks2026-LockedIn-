@@ -28,7 +28,7 @@ function nudges() {
       const biz = getBiz(a.bizId);
       const what = { offered: `accept within ${timeLeft(a.acceptBy - now())}`, matched: 'step 1: written test', tested: 'step 2: AI interview', final: a.finalInvite?.booked ? `final call ${slotLabel(a.finalInvite.booked)}` : 'step 3: book your final call' }[a.stage];
       return `<button class="card nudge fx" data-action="tab" data-tab="matches">
-        <span class="logo-tile sm">${biz.logo}</span>
+        <span class="logo-tile sm">${esc(biz.logo)}</span>
         <span class="grow"><b>${esc(a.roleTitle)} · ${esc(biz.name)}</b><div class="dim">🧩 Your LockedIn offer: ${what}</div></span>
         <span class="glow-lime">Go →</span></button>`;
     })

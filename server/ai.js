@@ -1,7 +1,16 @@
-// LockedIn's AI features, powered by Claude or Google Gemini. API keys stay on the server (.env), never in the browser.
+// LockedIn's AI features, powered by Google Gemini or Claude. API keys stay on the server (.env), never in the browser.
 // Pick a provider with AI_PROVIDER=claude|gemini, or just set one key and it's used automatically.
-// Every task returns JSON in a fixed shape; the browser has a built-in fallback for each one (public/js/ai-fallback.js),
-// so the demo still works if the key is missing or a call fails.
+//
+// How it works:
+//   - The browser POSTs { task, input } to /api/ai. `task` must be one of the names in TASKS below (a whitelist).
+//   - Each task turns `input` into one prompt and asks for a single JSON object in a fixed shape.
+//   - The browser has a built-in version of every task (public/js/ai-fallback.js) and merges it under the AI's reply,
+//     so a missing key, a timeout or a malformed answer never breaks the app.
+//
+// Safety: user text is only ever placed inside prompts (never executed), the reply must parse as JSON, and the
+// browser escapes every string before showing it. Calls are rate limited per client to protect the key's quota.
+
+const { readBody, send, rateLimiter } = require('./http');
 
 const SKILLS = ['Communication', 'Problem Solving', 'Customer Service', 'Sales', 'Patient Care', 'Project Management', 'Data Analysis', 'Coding', 'Design', 'Writing', 'Leadership', 'Safety & Trades'];
 const TRAITS = 'Collaboration (1 solo … 5 team on everything), Independence (1 clear direction … 5 give me the problem), Pace (1 steady … 5 fast), Structure (1 figure it out … 5 process)';
@@ -159,6 +168,7 @@ async function callClaude(prompt, maxTokens, signal) {
   return (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
 }
 
+/** Pull the first {...} object out of a model reply (models sometimes wrap JSON in prose or code fences). */
 function extractJSON(text) {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
@@ -166,11 +176,13 @@ function extractJSON(text) {
   return JSON.parse(text.slice(start, end + 1));
 }
 
+/** Run one AI task: build its prompt, call the active provider (45 s timeout), parse the JSON reply. */
 async function runTask(task, input) {
   const p = provider();
   if (!p) throw Object.assign(new Error('No AI key in .env'), { code: 'nokey' });
-  const def = TASKS[task];
-  if (!def) throw new Error(`Unknown task ${task}`);
+  // Object.hasOwn, not TASKS[task]: names like "constructor" or "__proto__" must not resolve to anything.
+  const def = typeof task === 'string' && Object.hasOwn(TASKS, task) ? TASKS[task] : null;
+  if (!def) throw Object.assign(new Error(`Unknown task ${String(task).slice(0, 40)}`), { status: 400 });
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 45000);
   try {
@@ -182,39 +194,29 @@ async function runTask(task, input) {
   }
 }
 
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    let raw = '';
-    req.on('data', (c) => {
-      raw += c;
-      if (raw.length > 200000) req.destroy();
-    });
-    req.on('end', () => {
-      try {
-        resolve(raw ? JSON.parse(raw) : {});
-      } catch (e) {
-        reject(e);
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
-const send = (res, code, body) => {
-  res.writeHead(code, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(body));
-};
+// Generous for a person using the app (an AI interview makes ~8 calls), tight enough to stop abuse of the key.
+const limit = rateLimiter({ limit: 40, windowMs: 60 * 1000 });
 
 /** POST /api/ai  { task, input } -> { result } */
 async function handleAI(req, res) {
+  const rl = limit(req);
+  if (!rl.ok) return send(res, 429, { error: 'Too many AI requests. Try again in a moment.' }, { 'Retry-After': String(rl.retryAfter) });
   try {
     const { task, input } = await readBody(req);
+    if (input !== undefined && (typeof input !== 'object' || input === null || Array.isArray(input))) {
+      return send(res, 400, { error: 'input must be an object' });
+    }
     const { result, provider: used } = await runTask(task, input);
     send(res, 200, { result, provider: used });
   } catch (e) {
-    if (e.code !== 'nokey') console.warn('[ai]', e.message);
-    send(res, e.code === 'nokey' ? 503 : 502, { error: e.message });
+    if (e.code === 'nokey') return send(res, 503, { error: 'AI is not configured' });
+    if (e.status === 400 || e.status === 413) return send(res, e.status, { error: e.message });
+    // Upstream/provider errors are logged here but not echoed, so nothing about the key or provider leaks to clients.
+    console.warn('[ai]', timedOut(e), e.message);
+    send(res, 502, { error: 'AI request failed' });
   }
 }
 
-module.exports = { handleAI, readBody, send, provider };
+const timedOut = (e) => (e.name === 'AbortError' ? '(timed out)' : '');
+
+module.exports = { handleAI, runTask, extractJSON, provider, TASKS };
