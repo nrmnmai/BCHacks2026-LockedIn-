@@ -110,7 +110,8 @@ export function modal(html, cls = '') {
  * CSS decides which one shows, so the markup is the same everywhere.
  */
 export function shell({ nav, tab, headerRight = '', sidebarFooter = '', body, fullBleed = false }) {
-  const current = nav.find((n) => n.id === tab);
+  const isOn = (n) => n.id === tab || (n.group || []).includes(tab);
+  const current = nav.find(isOn);
   const badge = (n) => (n.badge ? `<span class="badge" data-badge="${n.id}">${n.badge}</span>` : `<span class="badge hidden" data-badge="${n.id}"></span>`);
   return `
   <div class="shell">
@@ -119,7 +120,7 @@ export function shell({ nav, tab, headerRight = '', sidebarFooter = '', body, fu
       <nav>
         ${nav
           .map(
-            (n) => `<button class="nav-item fx ${n.id === tab ? 'on' : ''}" data-action="tab" data-tab="${n.id}">
+            (n) => `<button class="nav-item fx ${isOn(n) ? 'on' : ''}" data-action="tab" data-tab="${n.id}">
               <span class="ico">${n.icon}</span><span class="lbl">${esc(n.label)}</span>${badge(n)}</button>`
           )
           .join('')}
@@ -137,7 +138,7 @@ export function shell({ nav, tab, headerRight = '', sidebarFooter = '', body, fu
     <nav class="tabbar">
       ${nav
         .map(
-          (n) => `<button class="tab fx ${n.id === tab ? 'on' : ''}" data-action="tab" data-tab="${n.id}">
+          (n) => `<button class="tab fx ${isOn(n) ? 'on' : ''}" data-action="tab" data-tab="${n.id}">
             <span class="ico">${n.icon}</span><span>${esc(n.short || n.label)}</span>${badge(n)}</button>`
         )
         .join('')}

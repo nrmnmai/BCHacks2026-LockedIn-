@@ -98,7 +98,7 @@ function dreamCard() {
       <div><div class="label mt8">Why you</div><ul class="ticks">${(d.whyYou || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     </div>
     ${(d.skillsToBuild || []).length ? `<div class="label mt12">Skills to build</div><div class="tags">${d.skillsToBuild.map((s) => `<span class="tag warn">${esc(s.skill)} → L${s.level}</span>`).join('')}</div>` : ''}
-    <div class="btns mt8"><button class="btn ghost fx" data-action="tab" data-tab="matches">Find roles like this</button>
+    <div class="btns mt8"><button class="btn ghost fx" data-action="tab" data-tab="browse">Find roles like this</button>
     ${dreamIndex() === Math.max(state.seeker.target, currentStage(PATHS[state.seeker.field], state.seeker.skills)) ? '<button class="btn ghost" disabled>✓ This is your long-term goal</button>' : '<button class="btn fx" data-action="mDreamStar">🎯 Make it my long-term goal</button>'}</div>
   </div>`;
 }
