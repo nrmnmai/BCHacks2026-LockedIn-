@@ -15,48 +15,64 @@ export function mountMaps(root = document) {
     const city = el.dataset.map;
     const radius = Number(el.dataset.km) || 25;
     const city2 = el.dataset.map2;
-    const L = window.L;
-    if (!L) return fallback(el, city, radius, city2);
-    try {
-      const [lat, lng] = coords(city);
-      const map = L.map(el, {
-        zoomControl: false,
-        attributionControl: true,
-        dragging: false,
-        scrollWheelZoom: false,
-        doubleClickZoom: false,
-        boxZoom: false,
-        keyboard: false,
-        touchZoom: false,
-      });
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '© OpenStreetMap · © CARTO',
-        subdomains: 'abcd',
-        maxZoom: 18,
-      }).addTo(map);
-      const circle = L.circle([lat, lng], { radius: radius * 1000, color: '#c6ff3d', weight: 2, fillColor: '#c6ff3d', fillOpacity: 0.12 }).addTo(map);
-      L.circleMarker([lat, lng], { radius: 6, color: '#0b0d10', weight: 2, fillColor: '#c6ff3d', fillOpacity: 1 }).addTo(map);
-      const bounds = circle.getBounds();
-      if (city2 && city2 !== city) {
-        // Second pin (e.g. the business) joined by a dashed line, so distance is obvious at a glance.
-        const [lat2, lng2] = coords(city2);
-        L.polyline([[lat, lng], [lat2, lng2]], { color: '#5cc8ff', weight: 2, dashArray: '6 6', opacity: 0.9 }).addTo(map);
-        L.circleMarker([lat2, lng2], { radius: 7, color: '#0b0d10', weight: 2, fillColor: '#5cc8ff', fillOpacity: 1 })
-          .addTo(map)
-          .bindTooltip(el.dataset.label2 || cityLabel(city2), { permanent: true, direction: 'top', className: 'map-tip' });
-        bounds.extend([lat2, lng2]);
-      }
-      const fit = () => map.fitBounds(bounds, { padding: [18, 18] });
-      fit();
-      // Re-fit once the element has its final size (cards and popups animate in).
-      setTimeout(() => {
-        map.invalidateSize();
-        fit();
-      }, 350);
-    } catch {
+    if (!window.L) {
+      // Library not ready yet: draw the placeholder, then upgrade to a real map the moment it loads.
       fallback(el, city, radius, city2);
+      waitForLeaflet(() => el.isConnected && realMap(el, city, radius, city2));
+      return;
     }
+    realMap(el, city, radius, city2);
   });
+}
+
+function waitForLeaflet(cb, tries = 0) {
+  if (window.L) return cb();
+  if (tries < 40) setTimeout(() => waitForLeaflet(cb, tries + 1), 250);
+}
+
+function realMap(el, city, radius, city2) {
+  const L = window.L;
+  try {
+    el.classList.remove('fallback');
+    el.innerHTML = '';
+    const [lat, lng] = coords(city);
+    // Drag + pinch + zoom buttons work; mouse-wheel zoom only after you click the map, so page scrolling isn't hijacked.
+    const map = L.map(el, { zoomControl: true, attributionControl: true, scrollWheelZoom: false }).setView([lat, lng], 10);
+    map.once('click', () => map.scrollWheelZoom.enable());
+    el.addEventListener('mouseleave', () => map.scrollWheelZoom.disable());
+    // Clicks inside the map shouldn't trigger the card/button underneath.
+    L.DomEvent.disableClickPropagation(el);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '© OpenStreetMap · © CARTO',
+      subdomains: 'abcd',
+      maxZoom: 19,
+    }).addTo(map);
+    L.circle([lat, lng], { radius: radius * 1000, color: '#c6ff3d', weight: 2, fillColor: '#c6ff3d', fillOpacity: 0.1 }).addTo(map);
+    L.circleMarker([lat, lng], { radius: 6, color: '#0b0d10', weight: 2, fillColor: '#c6ff3d', fillOpacity: 1 })
+      .addTo(map)
+      .bindTooltip(cityLabel(city), { direction: 'top', className: 'map-tip' });
+    // Compute the circle's box from coordinates (circle.getBounds() needs a laid-out map and can throw).
+    const bounds = L.latLng(lat, lng).toBounds(radius * 2000);
+    if (city2 && city2 !== city) {
+      // Second pin (e.g. the business) joined by a dashed line, so distance is obvious at a glance.
+      const [lat2, lng2] = coords(city2);
+      L.polyline([[lat, lng], [lat2, lng2]], { color: '#5cc8ff', weight: 2, dashArray: '6 6', opacity: 0.9 }).addTo(map);
+      L.circleMarker([lat2, lng2], { radius: 7, color: '#0b0d10', weight: 2, fillColor: '#5cc8ff', fillOpacity: 1 })
+        .addTo(map)
+        .bindTooltip(el.dataset.label2 || cityLabel(city2), { permanent: true, direction: 'top', className: 'map-tip' });
+      bounds.extend([lat2, lng2]);
+    }
+    const fit = () => map.fitBounds(bounds, { padding: [18, 18] });
+    fit();
+    // Re-fit once the element has its final size (cards and popups animate in).
+    setTimeout(() => {
+      map.invalidateSize();
+      fit();
+    }, 350);
+  } catch (err) {
+    console.warn('map fallback:', err);
+    fallback(el, city, radius, city2);
+  }
 }
 
 /** HTML for a map card body. */
