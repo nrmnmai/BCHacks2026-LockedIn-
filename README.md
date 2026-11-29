@@ -1,21 +1,28 @@
 # LockedIn 🔒
 
-**Stop applying. Start matching.** LinkedIn is the old tech; LockedIn is its afterlife.
+**Stop applying. Start matching.** LinkedIn turned into a feed; LockedIn is its afterlife. Built for BCHacks 2026 (theme: Afterlife).
 
-Hiring today means hundreds of applications, 6–7 interview rounds, and weeks of silence. LockedIn cuts it to **one offer, three steps, and a few days**:
+Hiring today means hundreds of applications, 6 rounds of interviews, and weeks of silence. LockedIn turns it into **one offer and three short steps**, and everyone gets an answer.
 
-1. 🔮 **Soul Search**: an employer describes their vision in plain words. AI turns it into an ideal candidate profile, and **LockFit** finds real people who match on skills, culture and location.
-2. 🧩 **LockedIn offer**: the employer sends offers; candidates get **3 days** to accept. Accepting = a LockFit match (puzzle-lock animation).
-3. 📝 **Step 1 · Written test**: AI writes a short proficiency test for exactly the skills the employer needs.
-4. 🎥 **Step 2 · AI video interview**: an AI interviewer talks, listens (voice or typing) and scores communication, with your facecam on.
-5. ✨ **AI ranking**: candidates are ranked best → worst (test + interview + fit), with AI notes. The list keeps updating for 3 days.
-6. 🤝 **Step 3 · Final culture interview**: the employer invites their top pick to one human-style conversation, then hires.
+### For job seekers
+- ✅ **Today**: a Duolingo-style daily to-do list of 5-minute tasks aimed at your weakest skills, with XP and streaks. Skills are earned, not claimed.
+- 🔎 **Find a job**, four views in one tab:
+  - 🤖 **Job Agent**: tell Lockie what you want; it scores every job for your real chance of getting it, applies to LockedIn roles for you (with optional auto-apply after a confirm), and writes ready-to-paste applications for jobs on other sites.
+  - 💚 **Perfect Matches**: your LockedIn offers moving through the 3 steps.
+  - 📱 **Doomscroll**: Reels, but every post is a real job with a fit score.
+  - 🗂️ **Browse**: every job in your career, split into specialties (Frontend, Game dev, Nursing…) and grouped by fit.
+- 🧭 **Career**: an AI dream-job quiz, your long-term goal, and the stages to get there.
+- 📄 **Resume**: a resume page you edit in place; drop in a PDF/Word file and AI fills it in, then reviews it.
 
-Plus, for job seekers: **Today** (daily career to-do + streaks), **Doomscroll** (Reels for real jobs), **Career** (north star, stages, goals), **Resume** (employer view + AI review tied to your career path), **AI dream job**, and **Profile & Streak** with a location map. For employers: **Pipeline**, **Team** (hires show up automatically) and **Company** (culture + location map).
+### For employers
+1. 🔮 **Soul Search**: describe the person you need in plain words; AI turns it into a candidate profile.
+2. 🧩 **LockFit**: finds and ranks real people by skills, work style and travel distance, then sends **LockedIn offers** (3 days to accept).
+3. 📝 **Step 1 · AI-written test** for exactly the skills the role needs.
+4. 🎥 **Step 2 · AI video interview** that talks, listens and scores answers.
+5. ✨ **AI ranking**: test 35% + interview 35% + fit 30%, updating live.
+6. 🤝 **Step 3 · One live call**: the employer offers time slots and a video link, phone or address; the candidate books one. Then **Hire**.
 
-Meet **Lockie** 🔒, our mascot.
-
-Plain **HTML + CSS + JavaScript**. No framework, no build step, no `npm install`.
+Meet **Lockie** 🔒, our mascot. Plain **HTML + CSS + JavaScript**, no framework, no build step, no `npm install`.
 
 ## Run it
 
@@ -45,11 +52,11 @@ Keys stay on the server and never reach the browser. Never commit `.env`.
 
 ## 3-minute demo script
 
-1. **Job seeker** → sign up (pick a city) → tick a task on **Today** (particles + streak).
-2. **Perfect Matches** → accept the LockedIn offer → 🧩 LockFit → take the **test** → do the **AI interview**.
-3. Wait a few seconds → **final round** invite → final culture chat → **hired** 🎉.
-4. Tap the logo → **I'm hiring** → **Soul Search**: click an example vision → LockFit finds candidates (you're one of them!) → send offers.
-5. **Pipeline** → watch candidates accept live → **⏩ Skip ahead 1 day** a couple of times → AI-ranked shortlist → send final interview → **Hire** → they appear on **Team**.
+1. **Job seeker** → sign up → tick a task on **Today** (streak + XP).
+2. **Find a job → Job Agent** → tap “Jobs I’d most likely get” → **Apply for me**. Flick through **Doomscroll** and **Browse**.
+3. **Career** → take the **dream-job quiz**.
+4. Tap the logo → **I'm hiring** → **Soul Search**: click an example → LockFit finds candidates → send offers.
+5. **Pipeline** → **⏩ Skip ahead 1 day** a few times → AI-ranked shortlist → **View resume** → **Invite to final interview** → **Hire** → they appear on **Team**.
 
 Tip: Profile → **Reset demo data** gives you a clean start before presenting.
 
@@ -71,9 +78,11 @@ public/js/
   lockfit.js              puzzle-piece match animation
   map.js / places.js      mini maps with travel radius + city distances
   people.js               demo candidates, managers, photos
+  resume-import.js        reads PDF / Word / text resumes in the browser
   data.js tasks.js career.js streak.js match.js jobs.js sfx.js
   screens/
-    welcome.js today.js matches.js doomscroll.js career.js resume.js inbox.js profile.js
+    welcome.js today.js matches.js doomscroll.js browse.js agent.js career.js resume.js inbox.js profile.js
+    dream-quiz.js                 the dream-job quiz
     test.js interview.js          the step 1 and step 2/3 full-screen flows
     business.js biz-search.js biz-pipeline.js   employer side
     shared.js                     resume card, candidate popup, location editor
@@ -92,5 +101,6 @@ Wrap user/API text in `esc()`. Add class `fx` to clickable things for the glow, 
 
 ## Credits
 
-Placeholder portraits: randomuser.me · Cover photos: picsum.photos (Unsplash) · Maps: Leaflet, © OpenStreetMap contributors, © CARTO.
+Placeholder portraits: randomuser.me · Cover photos: picsum.photos (Unsplash) · Maps: Leaflet (bundled in public/vendor), © OpenStreetMap contributors · PDF reading: pdf.js (bundled) · Job listings: Jobicy, Arbeitnow · AI: Google Gemini.
+Built with help from Claude (Anthropic) as an AI coding assistant.
 Photos and maps need internet; offline they fall back to initials and a drawn map.
