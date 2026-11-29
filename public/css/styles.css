@@ -928,3 +928,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .jrow { flex-wrap: wrap; }
   .jside { width: 100%; justify-content: flex-end; }
 }
+/* Browse: career picker + specialty counts */
+.field-pick { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--dim); }
+.field-pick select { background: var(--card2); color: var(--text); border: 1px solid var(--line2); border-radius: 12px; padding: 10px 12px; font-size: 15px; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.chip .cnt { opacity: 0.6; font-weight: 800; margin-left: 2px; }
+.chip.on .cnt { opacity: 0.75; }
+@media (max-width: 899px) { .field-pick select { font-size: 16px; } }

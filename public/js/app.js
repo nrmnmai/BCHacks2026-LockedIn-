@@ -65,7 +65,7 @@ const ACTIONS = {
   ...Profile.actions,
   ...Business.actions,
 };
-const CHANGES = { ...Shared.changes, ...Welcome.changes, ...Profile.changes };
+const CHANGES = { ...Shared.changes, ...Welcome.changes, ...Profile.changes, ...Browse.changes };
 
 const root = document.getElementById('app');
 let mounted = null; // { key, screen }
