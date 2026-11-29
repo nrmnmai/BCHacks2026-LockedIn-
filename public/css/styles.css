@@ -858,3 +858,29 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .modal-actions { flex-wrap: wrap; }
   .modal-actions .btn { flex: 1 1 140px; }
 }
+
+/* Doomscroll on iPhone: Safari doesn't resolve height:100% through the flex layout, so each reel grew to its
+   content (looked zoomed in, side buttons pushed off-screen). Pin the feed to the player's box instead. */
+.player { min-height: 0; }
+.reels { position: absolute; inset: 0; height: auto; }
+.reel { height: 100%; min-height: 100%; max-height: 100%; }
+@media (max-width: 899px) {
+  .reel { padding: 16px 74px 18px 16px; }
+  .rail-btns { right: 10px; bottom: 84px; gap: 12px; }
+  .rail-btn span:first-child { width: 46px; height: 46px; font-size: 20px; }
+  .apply, .hint { margin-right: -58px; }
+  .reel .bg { font-size: 160px; right: -20px; }
+}
+@media (max-width: 899px) {
+  .rail-btns { bottom: 104px; }
+}
+@media (max-width: 899px) and (max-height: 760px) {
+  .reel-title { font-size: 22px; }
+  .about { margin-top: 10px; }
+  .about p { font-size: 14px; -webkit-line-clamp: 3; }
+  .hint { display: none; }
+  .apply { padding: 11px; margin-top: 12px; }
+  .rail-btns { bottom: 76px; gap: 8px; }
+  .rail-btn span:first-child { width: 40px; height: 40px; font-size: 18px; margin-bottom: 2px; }
+  .reel-top { top: 12px; }
+}
