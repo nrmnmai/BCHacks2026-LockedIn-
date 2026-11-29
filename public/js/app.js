@@ -29,7 +29,7 @@ import * as Shared from './screens/shared.js';
 
 const SEEKER_TABS = [
   { id: 'today', icon: '✅', label: 'Today' },
-  { id: 'jobs', icon: '🔎', label: 'Find a job', short: 'Jobs', group: ['matches', 'scroll', 'browse', 'agent'] },
+  { id: 'jobs', icon: '🔎', label: 'Find a job', short: 'Jobs', group: ['agent', 'matches', 'scroll', 'browse'] },
   { id: 'career', icon: '🧭', label: 'Career' },
   { id: 'resume', icon: '📄', label: 'Resume' },
   { id: 'inbox', icon: '💬', label: 'Inbox' },
@@ -39,17 +39,17 @@ const SEEKER_SCREENS = { today: Today, matches: Matches, scroll: Doomscroll, bro
 
 // "Find a job" holds three views; the nav button reopens whichever one you used last.
 const JOB_VIEWS = [
+  { id: 'agent', icon: '🤖', label: 'Job Agent', short: 'Agent' },
   { id: 'matches', icon: '💚', label: 'Perfect Matches', short: 'Matches' },
   { id: 'scroll', icon: '📱', label: 'Doomscroll', short: 'Scroll' },
   { id: 'browse', icon: '🗂️', label: 'Browse', short: 'Browse' },
-  { id: 'agent', icon: '🤖', label: 'Job Agent', short: 'Agent' },
 ];
 const isJobView = (tab) => JOB_VIEWS.some((v) => v.id === tab);
 
 const ACTIONS = {
   tab: (el) => {
     const t = el.dataset.tab;
-    if (t === 'jobs') return setTab(isJobView(state.tab) ? state.tab : state.jobsTab || 'matches');
+    if (t === 'jobs') return setTab(isJobView(state.tab) ? state.tab : state.jobsTab || 'agent');
     if (isJobView(t)) state.jobsTab = t;
     setTab(t);
   },
