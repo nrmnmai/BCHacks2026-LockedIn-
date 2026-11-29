@@ -113,7 +113,8 @@ async function fetchJobs(field, page, cursor) {
   let value;
   try {
     const adz = await adzuna(field, page);
-    if (adz) value = { jobs: adz, nextCursor: null, source: 'Adzuna', hasMore: adz.length > 0 };
+    // Empty (or out of calls) -> use the free sources below instead of showing an empty feed.
+    if (adz && adz.length) value = { jobs: adz, nextCursor: null, source: 'Adzuna', hasMore: true };
   } catch (e) {
     // fall through to the no-key sources
   }
