@@ -279,6 +279,31 @@ export function importResume(r) {
   commit();
 }
 
+// ---------------------------------------------------------------- job agent (Find a job → Agent)
+
+/** Record something the job agent did (applied on LockedIn, or prepared an outside application). */
+export function agentLog(entry) {
+  state.agentLog = [{ id: nid('ag'), at: now(), ...entry }, ...(state.agentLog || [])].slice(0, 60);
+  commit();
+}
+
+export function agentUpdate(id, fields) {
+  const e = (state.agentLog || []).find((x) => x.id === id);
+  if (e) Object.assign(e, fields);
+  commit();
+}
+
+/** The agent applies to a LockedIn role for you: same as tapping "I'm interested", plus a note in the inbox. */
+export function agentApply(roleId) {
+  if (state.apps.some((a) => a.roleId === roleId && a.candId === 'me')) return false;
+  const role = getRole(roleId);
+  const biz = getBiz(role.businessId);
+  expressInterest(roleId);
+  message({ kind: 'agent', from: 'Lockie, your job agent', logo: '🤖', roleTitle: `${role.title} · ${biz.name}`, text: `I applied to ${role.title} at ${biz.name} for you. They reply to everyone on LockedIn, so you’ll hear back here.` });
+  agentLog({ kind: 'lockedin', roleId, title: role.title, company: biz.name, status: 'applied' });
+  return true;
+}
+
 export function removeExperience(id) {
   state.seeker.resume.experience = state.seeker.resume.experience.filter((e) => e.id !== id);
   commit();

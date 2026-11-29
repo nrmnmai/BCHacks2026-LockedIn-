@@ -75,6 +75,22 @@ Resume text:
 """${String(i.text || '').slice(0, 12000)}"""
 Return JSON: {"name": string or "", "headline": a short professional headline (their title line, or write one from their latest role, max 70 chars), "summary": their summary/profile paragraph or "" if none, "education": main education as one line e.g. "BSc Computer Science, UBC (2024)" or "", "experience": [{"title": string, "company": string, "years": e.g. "2022–2024" or "2023–now", "bullets": [strings, max 4, each one result or duty]}] (most recent first, max 5)}`,
   },
+  jobAgent: {
+    max: 1500,
+    prompt: (i) => `You are Lockie, the job-search agent inside LockedIn. Pick the jobs this person has the best REAL chance of getting that also match what they asked for.
+What they asked for: """${String(i.goal || 'Jobs I have the best chance of getting').slice(0, 500)}"""
+Their profile: ${JSON.stringify(i.profile)}
+Candidate jobs (fit = skill match 0-100, chance = our first estimate): ${JSON.stringify(i.candidates)}
+Rules: use only ids from the list. Be realistic: senior/lead roles are long shots for juniors; entry-level and LockedIn roles (they reply to everyone, 3 short steps) are better odds. Respect what they asked for (remote, location, specialty, pay, level). Never invent facts about a job.
+Return JSON: {"summary": one friendly sentence about what you found, "picks": [{"id": string, "chance": 0-100, "why": one sentence, max 22 words, "tip": one concrete action that raises their odds, max 18 words}] (5 to 8 items, best first)}`,
+  },
+  applyPacket: {
+    max: 1000,
+    prompt: (i) => `Write a short job application for this person. Use only facts from their profile; never invent experience, employers, numbers or degrees.
+Job: ${JSON.stringify(i.job)}
+Person: ${JSON.stringify(i.person)}
+Return JSON: {"coverNote": 110-160 words, first person, warm and specific to this job, ready to paste (no placeholders, sign with their first name), "highlights": [3 short lines from their real background to put first on their resume for this job], "questions": [2 interview questions they should prepare for]}`,
+  },
   rankNotes: {
     max: 900,
     prompt: (i) => `You rank candidates for "${i.title}". Scores are 0-100: test (proficiency), interview (communication), fit (skills + culture).

@@ -313,5 +313,48 @@ function resumeParse({ text = '' }) {
   return { name, headline, summary, education, experience: experience.slice(0, 5) };
 }
 
-export const FALLBACK = { soulSearch, dreamJob, dreamFollowUp, test, interviewQuestions, interviewAck, interviewScore, resumeReview, rankNotes, resumeParse };
+/** Built-in job agent: the browser already scored every job's chance; keep the best that fit the ask. */
+function jobAgent({ goal = '', candidates = [] }) {
+  const picks = [...candidates].sort((a, b) => b.chance - a.chance).slice(0, 6);
+  const high = picks.filter((c) => c.chance >= 70).length;
+  return {
+    summary: picks.length
+      ? `I checked ${candidates.length} jobs${goal ? ' against what you asked for' : ''}. ${high ? `${high} look like strong chances` : 'These are your best shots right now'}, best first.`
+      : 'I couldn’t find jobs that match yet. Try a broader request.',
+    picks: picks.map((c) => ({ id: c.id, chance: c.chance, why: c.why, tip: c.tip })),
+  };
+}
+
+/** "Aspiring Junior Developer" -> "I’m an aspiring junior developer. " (keeps acronyms like UX, SQL as they are). */
+function headlineLine(h) {
+  if (!h) return '';
+  const text = h.replace(/^(a|an|i am|i'm)\s+/i, '').split(/\s*[·|]\s*/)[0].trim();
+  const lower = text.replace(/\b([A-Z])([a-z]+)\b/g, (w) => w.toLowerCase());
+  return `I’m ${/^[aeiou]/i.test(lower) ? 'an' : 'a'} ${lower}. `;
+}
+
+/** Built-in application packet from the person's own resume. */
+function applyPacket({ job = {}, person = {} }) {
+  const first = (person.name || 'Me').split(' ')[0];
+  const top = (person.skills || []).slice(0, 3);
+  const exp = (person.experience || [])[0];
+  const company = job.company || 'your team';
+  const note = [
+    `Hi ${company} team,`,
+    `I’m applying for the ${job.title} role. ${headlineLine(person.headline)}This role lines up with what I do best: ${top.join(', ') || 'learning fast and following through'}.`,
+    exp ? `Most recently I worked as ${/^[aeiou]/i.test(exp.title) ? 'an' : 'a'} ${exp.title}${exp.company ? ` at ${exp.company}` : ''}${exp.bullets?.[0] ? `, where I ${exp.bullets[0].replace(/^[A-Z]/, (c) => c.toLowerCase()).replace(/\.$/, '')}` : ''}.` : 'I build my skills every day on LockedIn, where my skill levels are verified by daily practice rather than self-reported.',
+    `I’d love to bring that to ${company}. Thanks for your time. I’d be glad to chat whenever suits you.`,
+    first,
+  ].join('\n\n');
+  return {
+    coverNote: note,
+    highlights: [
+      ...(exp ? [`${exp.title}${exp.company ? `, ${exp.company}` : ''}${exp.years ? ` (${exp.years})` : ''}`] : []),
+      ...top.map((s) => `Verified ${s} on LockedIn`),
+    ].slice(0, 3),
+    questions: [`Why do you want to work at ${company}?`, `Tell me about a time you used ${top[0] || 'a key skill'} to solve a real problem.`],
+  };
+}
+
+export const FALLBACK = { soulSearch, dreamJob, dreamFollowUp, jobAgent, applyPacket, test, interviewQuestions, interviewAck, interviewScore, resumeReview, rankNotes, resumeParse };
 export { SKILLS, FIELDS };

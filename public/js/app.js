@@ -19,6 +19,7 @@ import * as Today from './screens/today.js';
 import * as Matches from './screens/matches.js';
 import * as Doomscroll from './screens/doomscroll.js';
 import * as Browse from './screens/browse.js';
+import * as Agent from './screens/agent.js';
 import * as Career from './screens/career.js';
 import * as Resume from './screens/resume.js';
 import * as Inbox from './screens/inbox.js';
@@ -28,19 +29,20 @@ import * as Shared from './screens/shared.js';
 
 const SEEKER_TABS = [
   { id: 'today', icon: '✅', label: 'Today' },
-  { id: 'jobs', icon: '🔎', label: 'Find a job', short: 'Jobs', group: ['matches', 'scroll', 'browse'] },
+  { id: 'jobs', icon: '🔎', label: 'Find a job', short: 'Jobs', group: ['matches', 'scroll', 'browse', 'agent'] },
   { id: 'career', icon: '🧭', label: 'Career' },
   { id: 'resume', icon: '📄', label: 'Resume' },
   { id: 'inbox', icon: '💬', label: 'Inbox' },
   { id: 'profile', icon: '🔥', label: 'Profile & Streak', short: 'Me' },
 ];
-const SEEKER_SCREENS = { today: Today, matches: Matches, scroll: Doomscroll, browse: Browse, career: Career, resume: Resume, inbox: Inbox, profile: Profile };
+const SEEKER_SCREENS = { today: Today, matches: Matches, scroll: Doomscroll, browse: Browse, agent: Agent, career: Career, resume: Resume, inbox: Inbox, profile: Profile };
 
 // "Find a job" holds three views; the nav button reopens whichever one you used last.
 const JOB_VIEWS = [
   { id: 'matches', icon: '💚', label: 'Perfect Matches', short: 'Matches' },
   { id: 'scroll', icon: '📱', label: 'Doomscroll', short: 'Scroll' },
   { id: 'browse', icon: '🗂️', label: 'Browse', short: 'Browse' },
+  { id: 'agent', icon: '🤖', label: 'Job Agent', short: 'Agent' },
 ];
 const isJobView = (tab) => JOB_VIEWS.some((v) => v.id === tab);
 
@@ -59,13 +61,14 @@ const ACTIONS = {
   ...Matches.actions,
   ...Doomscroll.actions,
   ...Browse.actions,
+  ...Agent.actions,
   ...Career.actions,
   ...Resume.actions,
   ...Inbox.actions,
   ...Profile.actions,
   ...Business.actions,
 };
-const CHANGES = { ...Shared.changes, ...Welcome.changes, ...Profile.changes, ...Browse.changes };
+const CHANGES = { ...Shared.changes, ...Welcome.changes, ...Profile.changes, ...Browse.changes, ...Agent.changes };
 
 const root = document.getElementById('app');
 let mounted = null; // { key, screen }
