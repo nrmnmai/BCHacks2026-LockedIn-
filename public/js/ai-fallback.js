@@ -73,26 +73,77 @@ function soulSearch({ vision = '', field = 'tech' }) {
   };
 }
 
-function dreamJob({ field = 'tech', skills = {}, traits = {}, city = 'Vancouver', km = 25, remote = false, target }) {
+// What each quiz answer adds to the built-in dream job.
+const DRIVE = {
+  'Solving tricky problems': ['untangle the hardest problem on the team', 'Problem-solver at heart'],
+  'Helping people directly': ['see the difference your work makes for real people', 'People-first'],
+  'Building real things': ['ship something real every week', 'Builder'],
+  'Creating and designing': ['shape how things look and feel', 'Creative'],
+  'Leading and persuading': ['rally people around a plan', 'Natural leader'],
+  'Always learning something new': ['pick up a new skill every quarter', 'Lifelong learner'],
+};
+const SIZE = {
+  'Tiny startup, wear every hat': 'tiny startup',
+  'Mid-size, everyone knows your name': 'mid-size company',
+  'Big company, clear ladder': 'large, established company',
+  'Solo: freelance or my own thing': 'freelance / independent practice',
+};
+
+function dreamJob({ field = 'tech', skills = {}, traits = {}, city = 'Vancouver', km = 25, remote = false, target, survey = [] }) {
   const path = PATHS[field];
   const at = currentStage(path, skills);
-  const stage = path[Math.max(at + 1, Math.min(target ?? at + 1, path.length - 1))] || path[path.length - 1];
+  const ans = (re) => (survey.find((s) => re.test(s.q)) || {}).a || '';
+  const drive = ans(/out of bed/i);
+  const size = ans(/kind of company/i);
+  const where = ans(/best work/i);
+  const matters = ans(/matters most/i);
+  const future = ans(/five years/i);
+  // Leaders aim a rung higher; "a life" stays a rung closer.
+  let goal = Math.max(at + 1, Math.min(target ?? at + 1, path.length - 1));
+  if (/leading a team|own thing/i.test(future)) goal = path.length - 1;
+  if (/having a life/i.test(future)) goal = Math.min(goal, at + 1);
+  const stage = path[Math.min(goal, path.length - 1)] || path[path.length - 1];
   const vibe = [
     traits.Pace >= 4 ? 'fast-moving' : traits.Pace <= 2 ? 'calm, well-established' : 'steady, growing',
     traits.Collaboration >= 4 ? 'tight-knit' : traits.Independence >= 4 ? 'high-ownership' : 'friendly',
   ];
   const strengths = Object.entries(skills).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const gaps = Object.entries(stage.skills).filter(([k, need]) => (skills[k] || 0) < need);
+  const d = DRIVE[drive];
+  const home = /home/i.test(where);
+  const fromSurvey = [
+    drive && `You said “${drive.toLowerCase()}”, so the role is built around it: you’d ${d ? d[0] : 'do work you care about'}.`,
+    size && `${SIZE[size] ? SIZE[size][0].toUpperCase() + SIZE[size].slice(1) : size}, because that’s the kind of place you picked.`,
+    matters && `Optimized for what matters most to you: ${matters.toLowerCase()}.`,
+    future && `Sets you up for five years from now: “${future.toLowerCase()}”.`,
+  ].filter(Boolean);
   return {
     title: stage.title,
-    companyType: `${vibe[0]} ${fieldOf(field).name.toLowerCase()} team`,
-    pitch: `You'd join a ${vibe.join(', ')} team as a ${stage.title}. You'd do work that plays to your strengths and stretches you just enough to keep growing.`,
-    dayInLife: stage.milestones.map((m) => m.replace(/^(\w)/, (c) => c.toUpperCase())),
-    whyYou: strengths.map(([k, v]) => `${k} at L${v.toFixed(1)}, verified by your daily grind`),
+    companyType: SIZE[size] ? `${vibe[0]} ${SIZE[size]}` : `${vibe[0]} ${fieldOf(field).name.toLowerCase()} team`,
+    pitch: `You'd join a ${vibe.join(', ')} ${SIZE[size] || 'team'} as a ${stage.title}${d ? `, where you ${d[0]}` : ''}. It plays to your strengths and stretches you just enough to keep growing.`,
+    dayInLife: [...(d ? [d[0][0].toUpperCase() + d[0].slice(1)] : []), ...stage.milestones.map((m) => m.replace(/^(\w)/, (c) => c.toUpperCase()))].slice(0, 3),
+    whyYou: [...(d ? [`${d[1]}: it’s what drives you`] : []), ...strengths.map(([k, v]) => `${k} at L${v.toFixed(1)}, verified by your daily grind`)].slice(0, 3),
+    fromSurvey: fromSurvey.slice(0, 3),
     skillsToBuild: (gaps.length ? gaps : Object.entries(stage.skills).slice(0, 1)).slice(0, 3).map(([skill, level]) => ({ skill, level })),
-    where: remote ? `Remote, or within ${km} km of ${city}` : `Within ${km} km of ${city}`,
-    pay: stage.pay,
+    where: home || remote ? `Remote-first, or within ${km} km of ${city}` : /outdoors|site|lab/i.test(where) ? `On site around ${city} (within ${km} km)` : `Within ${km} km of ${city}`,
+    pay: /pay/i.test(matters) ? `${stage.pay} (aim for the top of the range)` : stage.pay,
   };
+}
+
+/** One personalised follow-up question, picked from the answers so far. */
+function dreamFollowUp({ answers = [] }) {
+  const all = answers.map((a) => a.a).join(' | ');
+  if (/problems/i.test(all))
+    return { question: 'Which kind of problem would you happily lose an afternoon to?', options: [{ e: '🔢', t: 'Numbers and data that don’t add up' }, { e: '🐛', t: 'Something broken that nobody can fix' }, { e: '🧑‍🤝‍🧑', t: 'People who can’t agree on a plan' }, { e: '⚙️', t: 'A slow process begging to be faster' }] };
+  if (/helping/i.test(all))
+    return { question: 'Who would you most like to help?', options: [{ e: '🩺', t: 'People who are sick or struggling' }, { e: '🛍️', t: 'Customers with a problem to solve' }, { e: '🎓', t: 'Students and people learning' }, { e: '🏘️', t: 'My local community' }] };
+  if (/building/i.test(all))
+    return { question: 'What would you most love to build?', options: [{ e: '📱', t: 'Apps people use every day' }, { e: '🏠', t: 'Physical spaces: homes, sites, things you can touch' }, { e: '🔌', t: 'Systems that run quietly behind the scenes' }, { e: '🧱', t: 'A business from scratch' }] };
+  if (/creating|designing/i.test(all))
+    return { question: 'Where should your creativity show up?', options: [{ e: '🖼️', t: 'Visual design and brands' }, { e: '✍️', t: 'Words and stories' }, { e: '🖱️', t: 'Products and how they feel to use' }, { e: '🎬', t: 'Video, social and content' }] };
+  if (/leading|persuading/i.test(all))
+    return { question: 'What kind of win feels best?', options: [{ e: '🤝', t: 'Closing a big deal' }, { e: '🌱', t: 'Seeing someone I coached level up' }, { e: '📦', t: 'Shipping a project on time' }, { e: '📣', t: 'Changing people’s minds' }] };
+  return { question: 'Which of these sounds most like a great Tuesday?', options: [{ e: '🎓', t: 'Learning a brand-new tool' }, { e: '🗣️', t: 'Teaching someone what I know' }, { e: '🧪', t: 'Trying an experiment that might fail' }, { e: '🌐', t: 'Meeting people from other teams' }] };
 }
 
 function test({ skills = {} }) {
@@ -262,5 +313,5 @@ function resumeParse({ text = '' }) {
   return { name, headline, summary, education, experience: experience.slice(0, 5) };
 }
 
-export const FALLBACK = { soulSearch, dreamJob, test, interviewQuestions, interviewAck, interviewScore, resumeReview, rankNotes, resumeParse };
+export const FALLBACK = { soulSearch, dreamJob, dreamFollowUp, test, interviewQuestions, interviewAck, interviewScore, resumeReview, rankNotes, resumeParse };
 export { SKILLS, FIELDS };

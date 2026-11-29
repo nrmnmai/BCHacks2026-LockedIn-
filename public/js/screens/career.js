@@ -3,6 +3,7 @@ import { currentStage, HORIZONS, PATHS, stageProgress } from '../career.js';
 import { fieldOf } from '../data.js';
 import { ai, aiBadge } from '../ai.js';
 import { mascot } from '../mascot.js';
+import { openDreamQuiz } from './dream-quiz.js';
 import { state, setTarget, toggleCheck, addGoal, toggleGoal, removeGoal, updateSeeker } from '../store.js';
 import { esc, bar, burst } from '../ui.js';
 
@@ -84,13 +85,14 @@ function dreamCard() {
     return `<div class="card dream"><div class="row gap16">${mascot('think', 70, 'bob')}<div><div class="h2">Designing your dream job…</div><div class="dim">Reading your skills, work style, location and goals.</div></div></div></div>`;
   if (!d)
     return `<div class="card dream"><div class="row gap16 wrapx">${mascot('wink', 70)}<div class="grow"><div class="h2">What's your dream job, really?</div>
-      <div class="dim">AI designs the role that fits your verified skills, how you like to work, and where you want to be. Then make it your long-term goal and we map the path.</div></div>
-      <button class="btn fx" style="width:auto" data-action="mDream">✨ Design my dream job</button></div></div>`;
+      <div class="dim">Take a 2-minute quiz. AI mixes your answers with your verified skills and location to design the role that fits you. Then make it your long-term goal and we map the path.</div></div>
+      <button class="btn fx" style="width:auto" data-action="mQuiz">✨ Find my dream job</button></div></div>`;
   return `<div class="card dream lit">
-    <div class="row between wrapx gap8"><span class="label glow-lime">✨ Your dream job ${aiBadge(d)}</span><button class="chip fx" data-action="mDream">↻ Regenerate</button></div>
+    <div class="row between wrapx gap8"><span class="label glow-lime">✨ Your dream job ${aiBadge(d)}</span><span class="row gap8"><button class="chip fx" data-action="mDream" title="New idea from the same answers">↻ Regenerate</button><button class="chip fx" data-action="mQuiz">📝 Retake quiz</button></span></div>
     <div class="dream-title">${esc(d.title)}</div>
     <div class="dim">${esc(d.companyType)} · ${esc(d.where)} · ${esc(d.pay)}</div>
     <p class="mt12">${esc(d.pitch)}</p>
+    ${(d.fromSurvey || []).length ? `<div class="improve ice mt12"><div class="label" style="color:var(--ice)">🧩 Why it fits your answers</div><ul class="ticks mt4">${d.fromSurvey.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
     <div class="grid2 mt8">
       <div><div class="label mt8">A day in the life</div><ul class="ticks">${(d.dayInLife || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
       <div><div class="label mt8">Why you</div><ul class="ticks">${(d.whyYou || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
@@ -156,11 +158,13 @@ export function render() {
 }
 
 export const actions = {
+  mQuiz: () => openDreamQuiz(() => document.querySelector('.card.dream')?.scrollIntoView({ behavior: 'smooth', block: 'center' })),
   mDream: async () => {
+    if (!state.seeker.dreamSurvey) return openDreamQuiz();
     const p = state.seeker;
     dreaming = true;
     updateSeeker({});
-    const res = await ai('dreamJob', { field: p.field, skills: p.skills, traits: p.traits, city: p.city, km: p.km, remote: p.remote, headline: p.resume.headline, summary: p.resume.summary, target: p.target });
+    const res = await ai('dreamJob', { field: p.field, skills: p.skills, traits: p.traits, city: p.city, km: p.km, remote: p.remote, headline: p.resume.headline, summary: p.resume.summary, target: p.target, survey: p.dreamSurvey || [] });
     dreaming = false;
     updateSeeker({ dreamJob: res });
   },

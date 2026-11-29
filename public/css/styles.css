@@ -815,3 +815,19 @@ iframe.tavus { position: absolute; inset: 0; width: 100%; height: 100%; border: 
   .rd-role { flex-basis: calc(100% - 40px); }
   .rd-years { order: 3; width: 100% !important; text-align: left; font-size: 12.5px; }
 }
+
+/* ---------- Dream job quiz ---------- */
+.quiz-q { font-size: 22px; line-height: 1.3; }
+.dq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 18px; }
+.dq-opt {
+  display: flex; align-items: center; gap: 12px; text-align: left; padding: 16px; border-radius: 16px;
+  border: 1px solid var(--line2); background: var(--card2); font-size: 15px; font-weight: 600; line-height: 1.3;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.dq-opt:hover { border-color: rgba(var(--lime-rgb), 0.5); transform: translateY(-2px); }
+.dq-opt.on { border-color: var(--lime); background: rgba(var(--lime-rgb), 0.1); box-shadow: 0 0 22px rgba(var(--lime-rgb), 0.18); }
+.dq-e { font-size: 26px; flex: none; }
+.dq-steps { display: grid; gap: 8px; text-align: left; }
+.dq-step { opacity: 0; color: var(--lime); font-weight: 700; animation: dqIn 0.4s ease forwards; }
+@keyframes dqIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 640px) { .dq-grid { grid-template-columns: 1fr; } .quiz-q { font-size: 19px; } }

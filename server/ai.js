@@ -18,10 +18,18 @@ Return JSON: {"title": string job title, "summary": one sentence describing the 
   },
   dreamJob: {
     max: 900,
-    prompt: (i) => `Design this job seeker's realistic dream job, based on their profile.
+    prompt: (i) => `Design this job seeker's realistic dream job, based on their profile and especially their quiz answers ("survey").
 Profile: ${JSON.stringify(i)}
+Give a specific, real job title (not a generic level), ambitious but reachable from their skills.
 Skills use a 1-5 scale. Only use these skill names: ${SKILLS.join(', ')}.
-Return JSON: {"title": string, "companyType": short phrase, "pitch": 2 sentences in second person, "dayInLife": [3 short strings], "whyYou": [3 short strings tied to their actual skills/traits], "skillsToBuild": [{"skill": name, "level": target 1-5}] (1-3 items), "where": short location phrase respecting their city/radius/remote, "pay": typical pay range in CAD}`,
+Return JSON: {"title": string, "companyType": short phrase, "pitch": 2 sentences in second person, "dayInLife": [3 short strings], "whyYou": [3 short strings tied to their actual skills/traits], "fromSurvey": [2-3 short strings, each linking one of their quiz answers to this job], "skillsToBuild": [{"skill": name, "level": target 1-5}] (1-3 items), "where": short location phrase respecting their city/radius/remote, "pay": typical pay range in CAD}`,
+  },
+  dreamFollowUp: {
+    max: 400,
+    prompt: (i) => `A job seeker (field: ${i.field}) is taking a quick quiz to find their dream job. Their answers so far:
+${JSON.stringify(i.answers)}
+Write ONE follow-up multiple-choice question that digs into the most interesting or ambiguous thing in their answers, to pin down their ideal role. Friendly, under 14 words.
+Return JSON: {"question": string, "options": [{"e": one emoji, "t": answer under 8 words}] (exactly 4)}`,
   },
   test: {
     max: 2500,
