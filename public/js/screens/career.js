@@ -1,8 +1,12 @@
-// Career: north-star goal, the stage ladder for your field, milestones, and month / year / 5-year goals.
+// Career planning: your long-term goal, the AI dream job, the stage ladder for your field, milestones, and month / year / 5-year goals.
 import { currentStage, HORIZONS, PATHS, stageProgress } from '../career.js';
 import { fieldOf } from '../data.js';
-import { state, setTarget, toggleCheck, addGoal, toggleGoal, removeGoal } from '../store.js';
+import { ai, aiBadge } from '../ai.js';
+import { mascot } from '../mascot.js';
+import { state, setTarget, toggleCheck, addGoal, toggleGoal, removeGoal, updateSeeker } from '../store.js';
 import { esc, bar, burst } from '../ui.js';
+
+let dreaming = false;
 
 function stageHTML(st, si, at, target, path) {
   const p = state.seeker;
@@ -23,7 +27,7 @@ function stageHTML(st, si, at, target, path) {
         <div class="h2">${esc(st.title)}</div>
         ${done ? '<span class="spill lime">✓ Done</span>' : ''}
         ${here ? '<span class="spill lime">● You are here</span>' : ''}
-        ${isGoal ? '<span class="spill ice">🧭 North star</span>' : ''}
+        ${isGoal ? '<span class="spill ice">🎯 Long-term goal</span>' : ''}
       </div>
       <div class="dim">${esc(st.years)} · ${esc(st.pay)}</div>
       <div class="tags mt12">
@@ -45,7 +49,7 @@ function stageHTML(st, si, at, target, path) {
           })
           .join('')}
       </div>
-      ${si > at && !isGoal ? `<button class="mt8 fx ice" style="color:var(--ice);font-weight:800;font-size:13px;border-radius:8px;padding:4px" data-action="cTarget" data-i="${si}" data-sound="none">🧭 Make this my north star</button>` : ''}
+      ${si > at && !isGoal ? `<button class="mt8 fx ice" style="color:var(--ice);font-weight:800;font-size:13px;border-radius:8px;padding:4px" data-action="cTarget" data-i="${si}" data-sound="none">🎯 Make this my long-term goal</button>` : ''}
     </div>
   </div>`;
 }
@@ -74,6 +78,38 @@ function goalsHTML() {
   }).join('');
 }
 
+function dreamCard() {
+  const d = state.seeker.dreamJob;
+  if (dreaming)
+    return `<div class="card dream"><div class="row gap16">${mascot('think', 70, 'bob')}<div><div class="h2">Designing your dream job…</div><div class="dim">Reading your skills, work style, location and goals.</div></div></div></div>`;
+  if (!d)
+    return `<div class="card dream"><div class="row gap16 wrapx">${mascot('wink', 70)}<div class="grow"><div class="h2">What's your dream job, really?</div>
+      <div class="dim">AI designs the role that fits your verified skills, how you like to work, and where you want to be. Then make it your long-term goal and we map the path.</div></div>
+      <button class="btn fx" style="width:auto" data-action="mDream">✨ Design my dream job</button></div></div>`;
+  return `<div class="card dream lit">
+    <div class="row between wrapx gap8"><span class="label glow-lime">✨ Your dream job ${aiBadge(d)}</span><button class="chip fx" data-action="mDream">↻ Regenerate</button></div>
+    <div class="dream-title">${esc(d.title)}</div>
+    <div class="dim">${esc(d.companyType)} · ${esc(d.where)} · ${esc(d.pay)}</div>
+    <p class="mt12">${esc(d.pitch)}</p>
+    <div class="grid2 mt8">
+      <div><div class="label mt8">A day in the life</div><ul class="ticks">${(d.dayInLife || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+      <div><div class="label mt8">Why you</div><ul class="ticks">${(d.whyYou || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    </div>
+    ${(d.skillsToBuild || []).length ? `<div class="label mt12">Skills to build</div><div class="tags">${d.skillsToBuild.map((s) => `<span class="tag warn">${esc(s.skill)} → L${s.level}</span>`).join('')}</div>` : ''}
+    <div class="btns mt8"><button class="btn ghost fx" data-action="tab" data-tab="matches">Find roles like this</button>
+    ${dreamIndex() === Math.max(state.seeker.target, currentStage(PATHS[state.seeker.field], state.seeker.skills)) ? '<button class="btn ghost" disabled>✓ This is your long-term goal</button>' : '<button class="btn fx" data-action="mDreamStar">🎯 Make it my long-term goal</button>'}</div>
+  </div>`;
+}
+
+/** Which stage on your path the dream job lines up with. */
+function dreamIndex() {
+  const p = state.seeker;
+  const path = PATHS[p.field];
+  const title = (p.dreamJob?.title || '').toLowerCase();
+  const i = path.findIndex((s) => s.title.toLowerCase() === title || title.includes(s.title.toLowerCase().split(' ')[0]));
+  return i < 0 ? path.length - 1 : i;
+}
+
 export function render() {
   const p = state.seeker;
   const f = fieldOf(p.field);
@@ -91,10 +127,10 @@ export function render() {
 
   return `
     <h1 class="h1">Career</h1>
-    <p class="dim" style="margin-bottom:16px">The big picture. Daily tasks build skills, skills unlock stages, stages get you to your north star.</p>
+    <p class="dim" style="margin-bottom:16px">The big picture. Daily tasks build skills, skills unlock stages, stages get you to your long-term goal.</p>
 
     <div class="card career-hero">
-      <div class="label glow-lime">Your north star</div>
+      <div class="label glow-lime">🎯 Long-term goal</div>
       <div class="career-title">${esc(goal.title)}</div>
       <div class="dim">${f.emoji} ${f.name} · ${esc(goal.years)} · ${esc(goal.pay)}</div>
       <div class="grid2 mt16" style="gap:14px 28px">
@@ -110,13 +146,25 @@ export function render() {
       }
     </div>
 
+    <div class="section">Your dream job</div>
+    ${dreamCard()}
+
     <div class="split wide">
       <div><div class="section">Your path</div>${path.map((st, si) => stageHTML(st, si, at, target, path)).join('')}</div>
-      <div><div class="section">Long-term goals</div>${goalsHTML()}</div>
+      <div><div class="section">Goals by timeframe</div>${goalsHTML()}</div>
     </div>`;
 }
 
 export const actions = {
+  mDream: async () => {
+    const p = state.seeker;
+    dreaming = true;
+    updateSeeker({});
+    const res = await ai('dreamJob', { field: p.field, skills: p.skills, traits: p.traits, city: p.city, km: p.km, remote: p.remote, headline: p.resume.headline, summary: p.resume.summary, target: p.target });
+    dreaming = false;
+    updateSeeker({ dreamJob: res });
+  },
+  mDreamStar: () => setTarget(dreamIndex()),
   cCheck: (el) => {
     const id = el.dataset.id;
     if (!state.seeker.checks.includes(id)) burst(el.querySelector('.check'), 'var(--ice)');

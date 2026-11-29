@@ -1,19 +1,16 @@
-// Perfect Matches (seeker): LockedIn offers moving through the 3-step process, the AI dream job, and roles that fit you.
-import { ai, aiBadge } from '../ai.js';
-import { PATHS } from '../career.js';
+// Perfect Matches (seeker): LockedIn offers moving through the 3-step process, and roles that fit you.
 import { mascot } from '../mascot.js';
 import { matchRole } from '../match.js';
 import { mountMaps } from '../map.js';
 import { coverStyle } from '../people.js';
 import { reachable } from '../places.js';
-import { state, roles, getBiz, getRole, myApps, now, meCandidate, acceptOffer, declineOffer, expressInterest, updateSeeker, setTarget } from '../store.js';
+import { state, roles, getBiz, getRole, myApps, now, meCandidate, acceptOffer, declineOffer, expressInterest } from '../store.js';
 import { CALL_METHODS, nextSlots, slotLabel, callLink, callWhere, bookSlot, markCallDone } from '../store.js';
 import { mapHTML } from '../map.js';
 import { esc, avatar, mini, scoreBadge, stepper, timeLeft, burst } from '../ui.js';
 import { openTest } from './test.js';
 import { openInterview } from './interview.js';
 
-let dreaming = false;
 const ACTIVE = ['offered', 'matched', 'tested', 'interviewed', 'final', 'hired'];
 
 function offerBody(a, biz) {
@@ -68,29 +65,6 @@ function offerCard(a) {
     </div>
     ${stepper(a.stage)}
     ${offerBody(a, biz)}
-  </div>`;
-}
-
-function dreamCard() {
-  const d = state.seeker.dreamJob;
-  if (dreaming)
-    return `<div class="card dream"><div class="row gap16">${mascot('think', 70, 'bob')}<div><div class="h2">Designing your dream job…</div><div class="dim">Reading your skills, work style, location and goals.</div></div></div></div>`;
-  if (!d)
-    return `<div class="card dream"><div class="row gap16 wrapx">${mascot('wink', 70)}<div class="grow"><div class="h2">What's your dream job, really?</div>
-      <div class="dim">AI designs the role that fits your verified skills, how you like to work, and where you want to be. Then we hunt for it.</div></div>
-      <button class="btn fx" style="width:auto" data-action="mDream">✨ Design my dream job</button></div></div>`;
-  return `<div class="card dream lit">
-    <div class="row between wrapx gap8"><span class="label glow-lime">✨ Your dream job ${aiBadge(d)}</span><button class="chip fx" data-action="mDream">↻ Regenerate</button></div>
-    <div class="dream-title">${esc(d.title)}</div>
-    <div class="dim">${esc(d.companyType)} · ${esc(d.where)} · ${esc(d.pay)}</div>
-    <p class="mt12">${esc(d.pitch)}</p>
-    <div class="grid2 mt8">
-      <div><div class="label mt8">A day in the life</div><ul class="ticks">${(d.dayInLife || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-      <div><div class="label mt8">Why you</div><ul class="ticks">${(d.whyYou || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-    </div>
-    ${(d.skillsToBuild || []).length ? `<div class="label mt12">Skills to build</div><div class="tags">${d.skillsToBuild.map((s) => `<span class="tag warn">${esc(s.skill)} → L${s.level}</span>`).join('')}</div>` : ''}
-    <div class="btns mt8"><button class="btn ghost fx" data-action="tab" data-tab="career">See my career path</button>
-    <button class="btn fx" data-action="mDreamStar">🧭 Make it my north star</button></div>
   </div>`;
 }
 
@@ -171,9 +145,6 @@ export function render() {
         : `<div class="card empty">${mascot('sleepy', 60)}<div><b>No offers yet</b><div class="dim">Tap “I'm interested” on a role below, or keep grinding. Employers' Soul Searches find you.</div></div></div>`
     }
 
-    <div class="section">Your dream job</div>
-    ${dreamCard()}
-
     <div class="section">Roles that fit you</div>
     <div class="grid2">${list.map(roleCard).join('')}</div>`;
 }
@@ -199,22 +170,6 @@ export const actions = {
   mInterest: (el) => {
     burst(el);
     expressInterest(el.dataset.role);
-  },
-  mDream: async () => {
-    const p = state.seeker;
-    dreaming = true;
-    updateSeeker({});
-    const res = await ai('dreamJob', { field: p.field, skills: p.skills, traits: p.traits, city: p.city, km: p.km, remote: p.remote, headline: p.resume.headline, summary: p.resume.summary, target: p.target });
-    dreaming = false;
-    updateSeeker({ dreamJob: res });
-  },
-  mDreamStar: () => {
-    const p = state.seeker;
-    const path = PATHS[p.field];
-    const title = (p.dreamJob?.title || '').toLowerCase();
-    let i = path.findIndex((s) => s.title.toLowerCase() === title || title.includes(s.title.toLowerCase().split(' ')[0]));
-    if (i < 0) i = path.length - 1;
-    setTarget(i);
   },
 };
 

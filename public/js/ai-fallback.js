@@ -190,7 +190,7 @@ function resumeReview({ resume = {}, skills = {}, stage = '', target = '', gaps 
     strengths: strengths.slice(0, 3),
     improvements: improvements.slice(0, 3),
     careerLinks: (gaps.length ? gaps : [{ skill: 'Communication', need: 3 }]).slice(0, 2).map((g) => ({
-      text: `Your north star (${target}) needs ${g.skill} L${g.need}. A resume project that shows ${g.skill} proves it to employers before the test.`,
+      text: `Your long-term goal (${target}) needs ${g.skill} L${g.need}. A resume project that shows ${g.skill} proves it to employers before the test.`,
       goal: `Build a project that proves ${g.skill}`,
     })),
   };
@@ -206,5 +206,61 @@ function rankNotes({ candidates = [] }) {
   return { notes };
 }
 
-export const FALLBACK = { soulSearch, dreamJob, test, interviewQuestions, interviewAck, interviewScore, resumeReview, rankNotes };
+/** Built-in resume reader: finds the usual sections (summary, experience, education) by their headings. */
+function resumeParse({ text = '' }) {
+  const lines = String(text).split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const HEAD = { summary: /^(summary|profile|about( me)?|objective|professional summary)\b/i, experience: /^(work |professional |relevant )?(experience|employment|work history)\b/i, education: /^(education|academics?)\b/i, other: /^(skills|technical skills|projects|certifications?|awards|volunteer(ing)?|interests|references|languages)\b/i };
+  const isContact = (l) => /@|https?:|linkedin|github|\+?\d[\d\s().-]{7,}/i.test(l);
+  const DATE = /((19|20)\d{2}|present|current|now)/i;
+  const sections = { top: [], summary: [], experience: [], education: [], other: [] };
+  let cur = 'top';
+  for (const l of lines) {
+    const h = Object.entries(HEAD).find(([, re]) => re.test(l) && l.length < 40);
+    if (h) {
+      cur = h[0];
+      const rest = l.replace(HEAD[h[0]], '').replace(/^[:\s-]+/, '');
+      if (rest) sections[cur].push(rest);
+      continue;
+    }
+    sections[cur].push(l);
+  }
+  const top = sections.top.filter((l) => !isContact(l));
+  const name = top[0] && top[0].split(' ').length <= 4 && !DATE.test(top[0]) ? top[0] : '';
+  let headline = top.find((l, i) => i > 0 && l.length < 80 && !DATE.test(l)) || '';
+  const summary = (sections.summary.length ? sections.summary : top.slice(name ? 2 : 1).filter((l) => l.length > 60)).join(' ').slice(0, 600);
+
+  // Experience: a line with a date (or "Title at/— Company") starts a role; bullet lines and sentences belong to it.
+  const experience = [];
+  let role = null;
+  const bullet = /^[•\-*▪●◦–]\s*/;
+  const RANGE = /((?:[A-Za-z]{3,9}\.?\s)?(?:19|20)\d{2})\s*(?:[-–—]|to)\s*((?:[A-Za-z]{3,9}\.?\s)?(?:(?:19|20)\d{2}|present|current|now))/i;
+  const tidy = (y) => y.replace(/\s*(?:[-–—]|to)\s*/i, '–').replace(/present|current/i, 'now');
+  for (const l of sections.experience) {
+    if (bullet.test(l) && role) {
+      role.bullets.push(l.replace(bullet, ''));
+      continue;
+    }
+    const years = (l.match(RANGE) || [])[0];
+    const bare = l.replace(years || '', '').replace(/[|·,–—-]\s*$/, '').trim();
+    if (years && !bare) {
+      if (role && !role.years) role.years = tidy(years); // dates on their own line belong to the role above
+      continue;
+    }
+    const short = bare.length < 80 && !/\.$/.test(bare);
+    if (years || !role || (role.bullets.length && short)) {
+      const [title, company = ''] = bare.split(/\s+(?:at|@)\s+|\s*[|·–—]\s*|,\s+/);
+      role = { title: title || 'Role', company, years: years ? tidy(years) : '', bullets: [] };
+      experience.push(role);
+    } else if (!role.company && short && bare.length < 60) role.company = bare;
+    else role.bullets.push(l);
+  }
+  experience.forEach((e) => (e.bullets = e.bullets.slice(0, 4)));
+  if (!headline && experience[0]) headline = experience[0].title + (experience[0].company ? ` · ${experience[0].company}` : '');
+  const ed = sections.education;
+  const edYears = ed[1] && RANGE.test(ed[1]) && ed[1].replace(RANGE, '').trim() === '' ? ` (${tidy(ed[1].match(RANGE)[0])})` : ed[1] ? `, ${ed[1]}` : '';
+  const education = ((ed[0] || '') + (ed[0] ? edYears : '')).slice(0, 140);
+  return { name, headline, summary, education, experience: experience.slice(0, 5) };
+}
+
+export const FALLBACK = { soulSearch, dreamJob, test, interviewQuestions, interviewAck, interviewScore, resumeReview, rankNotes, resumeParse };
 export { SKILLS, FIELDS };

@@ -3,7 +3,7 @@ import { fieldOf } from '../data.js';
 import { currentStage, PATHS } from '../career.js';
 import { matchRole } from '../match.js';
 import { TIER_NAMES } from '../tasks.js';
-import { state, solve, roles, getBiz, streak } from '../store.js';
+import { state, solve, unsolve, roles, getBiz, streak } from '../store.js';
 import { esc, bar, scoreBadge, tag, burst, floatUp, avatar, timeLeft } from '../ui.js';
 import { lockieSays, tipOfDay } from '../mascot.js';
 import { myApps, now, slotLabel } from '../store.js';
@@ -81,7 +81,7 @@ export function render() {
 
       <div class="section">Today's grind</div>
       ${tasks.map((t) => taskRow(t, p.doneToday.includes(t.id))).join('')}
-      <p class="dim mt12">Tick a task once you've actually done it. Tasks get harder as your skill level rises.</p>
+      <p class="dim mt12">Tick a task once you've actually done it (tap again to untick). Tasks get harder as your skill level rises.</p>
     </div>
 
     <div style="padding-top:42px">
@@ -102,7 +102,7 @@ export function render() {
           .join('')}
       </div>
       <button class="card ice fx ice" data-action="tab" data-tab="career">
-        <div class="label" style="color:var(--ice)">🧭 North star</div>
+        <div class="label" style="color:var(--ice)">🎯 Long-term goal</div>
         <div class="h2 mt4">${esc(path[Math.max(p.target, at)].title)}</div>
         <div class="dim">Now: ${esc(path[at].title)} · see your path →</div>
       </button>
@@ -118,7 +118,7 @@ export function render() {
 export const actions = {
   solveTask: (el) => {
     const id = el.dataset.id;
-    if (state.seeker.doneToday.includes(id)) return;
+    if (state.seeker.doneToday.includes(id)) return unsolve(id);
     const task = state.seeker.plan.tasks.find((t) => t.id === id);
     burst(el.querySelector('.check'));
     floatUp(el, `+${task.xp} XP`);

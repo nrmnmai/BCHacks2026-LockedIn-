@@ -9,7 +9,7 @@ import { CANDIDATES, PHOTO_CHOICES } from '../people.js';
 const LOGOS = ['🏢', '🏥', '🛠️', '🎨', '☕', '📦', '🌱', '🚀'];
 const FEATURES = [
   ['✅', 'Daily grind', 'A 5-minute to-do list built from your weakest skills. LeetCode, SBAR handoffs, sales objections, safety drills.'],
-  ['🧭', 'Career path', 'A north star, a ladder of stages, and month, year, and 5-year goals.'],
+  ['🧭', 'Career path', 'A long-term goal, an AI dream job, a ladder of stages, and month, year, and 5-year goals.'],
   ['💚', 'Perfect Matches', 'Businesses that opted in, ranked on skills and culture. Every application gets a reply.'],
   ['📱', 'Doomscroll', 'Reels for jobs. Real listings, one at a time, with a fit score on every post.'],
 ];

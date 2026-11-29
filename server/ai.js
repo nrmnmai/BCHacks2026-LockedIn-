@@ -57,8 +57,15 @@ Return JSON: {"score": 0-100 overall, "clarity": 0-100, "structure": 0-100, "con
     prompt: (i) => `Review this resume like a sharp, kind career coach. Connect advice to their career path on LockedIn.
 Resume: ${JSON.stringify(i.resume)}
 Field: ${i.field}. Verified skill levels (1-5, earned through daily practice): ${JSON.stringify(i.skills)}.
-Current career stage: ${i.stage}. North-star goal: ${i.target}. Skill gaps to the goal: ${JSON.stringify(i.gaps)}.
+Current career stage: ${i.stage}. Long-term goal: ${i.target}. Skill gaps to the goal: ${JSON.stringify(i.gaps)}.
 Return JSON: {"score": 0-100, "summary": one sentence verdict, "strengths": [2-3 strings], "improvements": [{"issue": string, "fix": concrete rewrite or action}] (3 items), "careerLinks": [{"text": how this connects to reaching their goal, "goal": a short goal they could add}] (2 items)}`,
+  },
+  resumeParse: {
+    max: 1600,
+    prompt: (i) => `Extract this resume into structured fields. Copy the person's own wording; fix only obvious extraction glitches (broken lines, stray symbols). Don't invent anything.
+Resume text:
+"""${String(i.text || '').slice(0, 12000)}"""
+Return JSON: {"name": string or "", "headline": a short professional headline (their title line, or write one from their latest role, max 70 chars), "summary": their summary/profile paragraph or "" if none, "education": main education as one line e.g. "BSc Computer Science, UBC (2024)" or "", "experience": [{"title": string, "company": string, "years": e.g. "2022–2024" or "2023–now", "bullets": [strings, max 4, each one result or duty]}] (most recent first, max 5)}`,
   },
   rankNotes: {
     max: 900,

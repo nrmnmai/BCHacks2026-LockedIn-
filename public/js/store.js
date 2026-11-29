@@ -85,7 +85,7 @@ export function meCandidate() {
     km: p.km,
     remote: p.remote,
     education: p.resume.education,
-    experience: p.resume.experience,
+    experience: p.resume.experience.map((e) => ({ ...e, bullets: (e.bullets || []).filter((b) => b.trim()) })),
     summary: p.resume.summary,
     isMe: true,
   };
@@ -204,9 +204,12 @@ export function solve(taskId) {
   const oldLevel = level();
   p.xp += task.xp;
   p.doneToday.push(taskId);
-  p.skills[task.skill] = Math.min(5, p.skills[task.skill] + 0.5);
+  const gain = Math.min(5, p.skills[task.skill] + 0.5) - p.skills[task.skill];
+  p.skills[task.skill] += gain;
+  p.gains = { ...(p.gains || {}), [taskId]: gain }; // remembered so unticking gives back exactly this
   p.xpByDay[day] = (p.xpByDay[day] || 0) + task.xp;
-  const earnedFreeze = after.current > before.current && after.current % 7 === 0 && p.freezes < 3;
+  const earnedFreeze = after.current > before.current && after.current % 7 === 0 && p.freezes < 3 && p.freezeDay !== day;
+  if (earnedFreeze) p.freezeDay = day;
   if (earnedFreeze) p.freezes++;
   const newLevel = level();
   play(newLevel > oldLevel ? 'level' : after.current > before.current ? 'streak' : 'check');
@@ -214,6 +217,31 @@ export function solve(taskId) {
   else if (after.current > before.current) toast(`🔥 Streak extended to ${after.current} days${earnedFreeze ? ' · +1 ❄️ freeze' : ''}`);
   else toast(`+${task.xp} XP · ${task.skill} up`);
   commit();
+}
+
+/** Untick a task: gives back the XP and skill bump, and un-counts today if it was the only task done. */
+export function unsolve(taskId) {
+  const p = state.seeker;
+  const task = p?.plan?.tasks.find((t) => t.id === taskId);
+  if (!task || !p.doneToday.includes(taskId)) return;
+  const day = todayNum();
+  p.doneToday = p.doneToday.filter((x) => x !== taskId);
+  p.xp = Math.max(0, p.xp - task.xp);
+  p.skills[task.skill] = Math.max(0, p.skills[task.skill] - (p.gains?.[taskId] ?? 0.5));
+  p.xpByDay[day] = Math.max(0, (p.xpByDay[day] || 0) - task.xp);
+  if (!p.doneToday.length) p.activeDays = p.activeDays.filter((d) => d !== day);
+  play('uncheck');
+  toast(`Unticked · −${task.xp} XP`);
+  commit();
+}
+
+/** Save without re-rendering (used while typing in the resume, so the cursor doesn't jump). */
+export function saveQuiet() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    // storage blocked: keep going in memory
+  }
 }
 
 export function setSeekerTrait(trait, v) {
@@ -234,6 +262,23 @@ export function addExperience(exp) {
   commit();
 }
 
+/** Fill the resume from an imported one (AI or built-in parser output). */
+export function importResume(r) {
+  const p = state.seeker;
+  if (r.name) p.name = r.name;
+  p.resume = {
+    headline: r.headline || p.resume.headline,
+    summary: r.summary || p.resume.summary,
+    education: r.education || p.resume.education,
+    experience: (r.experience || []).length
+      ? r.experience.map((e) => ({ id: nid('x'), title: e.title || '', company: e.company || '', years: e.years || '', bullets: (e.bullets || []).filter(Boolean) }))
+      : p.resume.experience,
+  };
+  play('level');
+  toast('📄 Resume filled in. Give it a quick check!');
+  commit();
+}
+
 export function removeExperience(id) {
   state.seeker.resume.experience = state.seeker.resume.experience.filter((e) => e.id !== id);
   commit();
@@ -242,7 +287,7 @@ export function removeExperience(id) {
 export function setTarget(i) {
   state.seeker.target = i;
   play('pop');
-  toast(`🧭 North star set: ${PATHS[state.seeker.field][i].title}`);
+  toast(`🎯 Long-term goal set: ${PATHS[state.seeker.field][i].title}`);
   commit();
 }
 
