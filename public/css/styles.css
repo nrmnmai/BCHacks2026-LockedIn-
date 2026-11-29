@@ -735,3 +735,14 @@ iframe.tavus { position: absolute; inset: 0; width: 100%; height: 100%; border: 
 .rate button span { font-size: 10px; color: var(--dim); font-weight: 700; }
 .rate button.on { border-color: var(--lime); background: rgba(var(--lime-rgb), 0.1); }
 .rate button.on b { color: var(--lime); }
+
+/* ---------- resume popup + scorecard ---------- */
+.paper-sheet { padding: 20px; border-radius: 16px; background: linear-gradient(180deg, rgba(30, 36, 44, 0.9), rgba(20, 24, 29, 0.9)); border: 1px solid var(--line); }
+.scorecard { margin-bottom: 14px; padding: 14px; border-radius: 16px; background: rgba(var(--lime-rgb), 0.05); border: 1px solid rgba(var(--lime-rgb), 0.25); }
+.sc-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; }
+.sc-box { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 12px; background: var(--card2); text-align: center; }
+.sc-box span { font-size: 11px; color: var(--dim); font-weight: 700; }
+.sc-box b { font-size: 20px; }
+@media (max-width: 899px) { .sc-grid { grid-template-columns: repeat(3, 1fr); } }
+.map-tip { background: #0b0d10; color: var(--ice); border: 1px solid rgba(92, 200, 255, 0.5); font-weight: 800; font-size: 11px; box-shadow: none; }
+.map-tip::before { display: none; }

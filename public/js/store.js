@@ -86,6 +86,7 @@ export function meCandidate() {
     remote: p.remote,
     education: p.resume.education,
     experience: p.resume.experience,
+    summary: p.resume.summary,
     isMe: true,
   };
 }
@@ -458,15 +459,25 @@ export function nextSlots(count = 9) {
 }
 export const slotLabel = (ms) => new Date(ms).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 /** A free video room for the call (Jitsi Meet, no install needed). */
-export const callLink = (a) => `https://meet.jit.si/LockedIn-${a.id}`;
+export const callLink = (a) => {
+  const d = a.finalInvite?.details || '';
+  return /^https?:\/\//i.test(d) ? d : `https://meet.jit.si/LockedIn-${a.id}`;
+};
+/** One line describing where the call happens, for cards and calendar invites. */
+export const callWhere = (a) => {
+  const inv = a.finalInvite || {};
+  if (inv.method === 'phone') return inv.details ? `📞 ${inv.details}` : '📞 They’ll call you';
+  if (inv.method === 'person') return inv.details ? `📍 ${inv.details}` : '📍 At their office';
+  return /^https?:/i.test(inv.details || '') ? '🎥 Video link from the team' : '🎥 LockedIn video room';
+};
 
 /** Employer invites a candidate to the one live interview, offering a few time slots. */
-export function inviteFinal(appId, { slots, method = 'video', note = '' } = {}) {
+export function inviteFinal(appId, { slots, method = 'video', details = '', note = '' } = {}) {
   const a = state.apps.find((x) => x.id === appId);
   if (!a) return;
   a.stage = 'final';
   a.finalInvitedAt = now();
-  a.finalInvite = { slots: slots?.length ? slots : nextSlots(4), method, note, booked: null };
+  a.finalInvite = { slots: slots?.length ? slots : nextSlots(4), method, details, note, booked: null };
   if (a.sim) a.sim.book = now() + rand(5000, 10000);
   if (a.candId === 'me') {
     const biz = getBiz(a.bizId);

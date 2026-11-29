@@ -7,7 +7,8 @@ import { mountMaps } from '../map.js';
 import { coverStyle } from '../people.js';
 import { reachable } from '../places.js';
 import { state, roles, getBiz, getRole, myApps, now, meCandidate, acceptOffer, declineOffer, expressInterest, updateSeeker, setTarget } from '../store.js';
-import { CALL_METHODS, nextSlots, slotLabel, callLink, bookSlot, markCallDone } from '../store.js';
+import { CALL_METHODS, nextSlots, slotLabel, callLink, callWhere, bookSlot, markCallDone } from '../store.js';
+import { mapHTML } from '../map.js';
 import { esc, avatar, mini, scoreBadge, stepper, timeLeft, burst } from '../ui.js';
 import { openTest } from './test.js';
 import { openInterview } from './interview.js';
@@ -20,6 +21,7 @@ function offerBody(a, biz) {
   switch (a.stage) {
     case 'offered':
       return `<p>${esc(mgr)} thinks you're a great fit. Accept to start the 3-step process: <b>written test → AI interview → one final chat</b>. No 6-round marathons.</p>
+        <div class="mt12">${mapHTML(state.seeker.city, state.seeker.km, state.seeker.remote, 120, { city: biz.city, label: biz.name })}</div>
         <div class="row between mt12 wrapx gap8"><span class="countdown">⏳ ${timeLeft(a.acceptBy - now())} to accept</span></div>
         <div class="btns"><button class="btn ghost fx" data-action="mDecline" data-id="${a.id}">Decline</button>
         <button class="btn fx" data-action="mAccept" data-id="${a.id}" data-sound="none">🔒 Accept LockedIn offer</button></div>`;
@@ -40,7 +42,8 @@ function offerBody(a, biz) {
         return `<p>🎯 <b>You made the final round!</b> Step 3 · one live ${esc(CALL_METHODS[inv.method].slice(2).toLowerCase())} with ${esc(mgr)}. It's the only live interview in the whole process. Pick a time:</p>
           <div class="slots">${inv.slots.map((ms) => `<button class="slot fx" data-action="mBook" data-id="${a.id}" data-t="${ms}" data-sound="none">${slotLabel(ms)}</button>`).join('')}</div>
           ${inv.note ? `<p class="dim mt8">“${esc(inv.note)}”</p>` : ''}`;
-      return `<div class="booked mt12"><div class="h2">📅 ${slotLabel(inv.booked)}</div><div class="dim">${esc(CALL_METHODS[inv.method])} with ${esc(mgr)} · ${esc(biz.name)} · 30 min</div></div>
+      return `<div class="booked mt12"><div class="h2">📅 ${slotLabel(inv.booked)}</div><div class="dim">${esc(CALL_METHODS[inv.method])} with ${esc(mgr)} · ${esc(biz.name)} · 30 min</div>
+        <div class="mt8">${esc(callWhere(a))}</div></div>
         <div class="btns">${inv.method === 'video' ? `<a class="btn fx" href="${callLink(a)}" target="_blank" rel="noopener noreferrer" data-sound="send">🎥 Join video call</a>` : ''}
         <button class="btn ghost fx" data-action="mIcs" data-id="${a.id}">📆 Add to calendar</button></div>
         ${a.simulatedEmployer ? `<button class="chip fx mt12" data-action="mCallDone" data-id="${a.id}">Demo: mark the call as done</button>` : `<p class="dim small mt8">After the call, ${esc(biz.name)} will let you know either way. No ghosting.</p>`}`;
@@ -118,7 +121,7 @@ function downloadIcs(a) {
   const start = new Date(inv.booked);
   const end = new Date(start.getTime() + 30 * 60000);
   const f = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const where = inv.method === 'video' ? callLink(a) : inv.method === 'person' ? biz.city || '' : 'Phone call';
+  const where = inv.method === 'video' ? callLink(a) : inv.details || (inv.method === 'person' ? biz.city || '' : 'Phone call');
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',

@@ -40,7 +40,7 @@ function shortlistRow(a, i) {
         <span>📝 Test <b>${a.test?.score ?? '–'}</b></span><span>🎥 Interview <b>${a.interview?.score ?? '–'}</b></span><span>🧩 Fit <b>${a.fit}</b></span>${a.final ? `<span>🤝 Culture <b>${a.final.score}</b></span>` : ''}
       </div>
       ${a.note ? `<div class="ai-note">✨ ${esc(a.note)}</div>` : ''}
-      <div class="row gap8 mt8"><button class="chip fx" data-action="pProfile" data-id="${a.candId}">View profile</button></div>
+      <div class="row gap8 mt8"><button class="chip fx" data-action="pProfile" data-id="${a.id}">📄 View resume</button></div>
       ${actions}
     </div>
     <div class="total" style="--c:${a.total >= 75 ? 'var(--lime)' : a.total >= 55 ? 'var(--warn)' : 'var(--bad)'}"><b>${a.total}</b><span>overall</span></div>
@@ -57,7 +57,7 @@ function progressRow(a) {
       : a.stage === 'tested'
       ? `📝 Test ${a.test.score} · 🎥 AI interview next`
       : '';
-  return `<div class="prog-row">${avatar(c.photo, c.name, 38)}<div class="grow"><b>${esc(c.name)}</b>${c.isMe ? ' <span class="tag lime">You</span>' : ''}<div class="dim small">${sub}</div></div>${stagePill(a.stage)}</div>`;
+  return `<div class="prog-row">${avatar(c.photo, c.name, 38)}<div class="grow"><b>${esc(c.name)}</b>${c.isMe ? ' <span class="tag lime">You</span>' : ''}<div class="dim small">${sub}</div></div>${stagePill(a.stage)}<button class="chip fx" data-action="pProfile" data-id="${a.id}" title="View resume">📄</button></div>`;
 }
 
 export function render() {
@@ -143,7 +143,34 @@ export function afterRender() {
   ensureNotes();
 }
 
+/** Popup: the candidate's resume, with their LockedIn scorecard for this role on top. */
+function openResume(appId) {
+  const a = state.apps.find((x) => x.id === appId);
+  if (!a) return;
+  const c = candById(a.candId);
+  const box = (icon, label, v) => `<div class="sc-box"><span>${icon} ${label}</span><b>${v ?? '–'}</b></div>`;
+  const note = `
+    <div class="scorecard">
+      <div class="row between wrapx gap8"><div class="label">LockedIn scorecard · ${esc(a.roleTitle)}</div>${stagePill(a.stage)}</div>
+      <div class="sc-grid">
+        ${box('🧩', 'Fit', a.fit)}${box('📝', 'Test', a.test ? `${a.test.score}` : null)}${box('🎥', 'Interview', a.interview?.score)}
+        ${box('🤝', 'Culture', a.final?.rating ? `${a.final.rating}/5` : null)}${box('⭐', 'Overall', a.total)}
+      </div>
+      ${a.note ? `<div class="ai-note mt8">✨ ${esc(a.note)}</div>` : ''}
+      ${a.interview?.feedback ? `<p class="dim mt8">🎥 Interview: ${esc(a.interview.feedback)}</p>` : ''}
+      ${a.interview?.highlight ? `<p class="dim mt4">⭐ Best moment: “${esc(a.interview.highlight)}”</p>` : ''}
+      ${a.final?.notes ? `<p class="dim mt4">🤝 Your call notes: “${esc(a.final.notes)}”</p>` : ''}
+    </div>`;
+  openCandidate(c, { note });
+}
+
 /** Popup: pick times + format for the one live interview. */
+const DETAIL_HINTS = {
+  video: 'Paste your Zoom / Google Meet / Teams link (leave blank and we’ll make one)',
+  phone: 'Your phone number, e.g. (604) 555-0123',
+  person: 'Meeting address, e.g. 123 Main St, Vancouver · 2nd floor',
+};
+
 function openInvite(appId) {
   const a = state.apps.find((x) => x.id === appId);
   const c = candById(a.candId);
@@ -156,6 +183,7 @@ function openInvite(appId) {
     <div class="chips" data-methods>${Object.entries(CALL_METHODS).map(([k, v]) => `<button class="chip fx ${k === method ? 'on' : ''}" data-m="${k}">${v}</button>`).join('')}</div>
     <div class="label mt16">Times to offer</div>
     <div class="slots">${slots.map((ms, i) => `<button class="slot fx ${i < 4 ? 'on' : ''}" data-t="${ms}">${slotLabel(ms)}</button>`).join('')}</div>
+    <input class="input" data-details placeholder="${DETAIL_HINTS.video}">
     <textarea class="input" data-note placeholder="Optional note, e.g. You'll meet Riya and me. Totally casual!"></textarea>
     <button class="btn fx" data-send>📅 Send invite</button>`);
   m.addEventListener('click', (e) => {
@@ -163,6 +191,7 @@ function openInvite(appId) {
     if (mb) {
       method = mb.dataset.m;
       m.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b === mb));
+      m.querySelector('[data-details]').placeholder = DETAIL_HINTS[method];
     }
     const sb = e.target.closest('.slot');
     if (sb) sb.classList.toggle('on');
@@ -171,7 +200,7 @@ function openInvite(appId) {
       const picked = [...m.querySelectorAll('.slot.on')].map((b) => Number(b.dataset.t));
       if (!picked.length) return;
       burst(send);
-      inviteFinal(appId, { slots: picked, method, note: m.querySelector('[data-note]').value.trim() });
+      inviteFinal(appId, { slots: picked, method, details: m.querySelector('[data-details]').value.trim(), note: m.querySelector('[data-note]').value.trim() });
       m.close();
     }
   });
@@ -211,7 +240,7 @@ export const actions = {
   pRate: (el) => openRate(el.dataset.id),
   pHire: (el) => hire(el.dataset.id),
   pPass: (el) => confirm('Pass on this candidate? They’ll get kind feedback.') && passOn(el.dataset.id),
-  pProfile: (el) => openCandidate(candById(el.dataset.id)),
+  pProfile: (el) => openResume(el.dataset.id),
   pOfferInterested: (el) => sendOffers(search().id, [el.dataset.id]),
 };
 

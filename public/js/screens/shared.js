@@ -6,7 +6,7 @@ import { state, updateSeeker, updateBiz } from '../store.js';
 import { esc, avatar, bar, modal } from '../ui.js';
 
 /** A resume / profile as employers see it. Works for any candidate-shaped object. */
-export function resumeHTML(c, { compact = false, extra = '' } = {}) {
+export function resumeHTML(c, { compact = false, extra = '', biz = null } = {}) {
   const f = fieldOf(c.field);
   const skills = Object.entries(c.skills || {})
     .filter(([, v]) => v >= 1)
@@ -52,7 +52,7 @@ export function resumeHTML(c, { compact = false, extra = '' } = {}) {
                 (t) => `<div class="trait-row"><span>${t}</span><div class="trait-track"><i style="left:${(((c.traits?.[t] || 3) - 1) / 4) * 100}%"></i></div></div>`
               ).join('')}`
         }
-        ${compact ? '' : `<div class="label mt16">Location</div>${mapHTML(c.city || 'Vancouver', c.km || 25, c.remote, 120)}`}
+        ${compact ? '' : `<div class="label mt16">Location</div>${mapHTML(c.city || 'Vancouver', c.km || 25, c.remote, 140, biz?.city ? { city: biz.city, label: biz.name } : null)}`}
       </div>
     </div>
     ${extra}
@@ -60,8 +60,8 @@ export function resumeHTML(c, { compact = false, extra = '' } = {}) {
 }
 
 /** Popup with a candidate's full profile. `actions` is extra HTML (buttons) for the bottom. */
-export function openCandidate(c, { actions = '', note = '' } = {}) {
-  const el = modal(`${note}${resumeHTML(c)}<div class="modal-actions">${actions}</div>`, 'wide');
+export function openCandidate(c, { actions = '', note = '', biz = state.myBiz } = {}) {
+  const el = modal(`${note}<div class="paper-sheet">${resumeHTML(c, { biz })}</div><div class="modal-actions">${actions}</div>`, 'wide');
   mountMaps(el);
   return el;
 }
