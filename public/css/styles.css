@@ -831,3 +831,30 @@ iframe.tavus { position: absolute; inset: 0; width: 100%; height: 100%; border: 
 .dq-step { opacity: 0; color: var(--lime); font-weight: 700; animation: dqIn 0.4s ease forwards; }
 @keyframes dqIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) { .dq-grid { grid-template-columns: 1fr; } .quiz-q { font-size: 19px; } }
+
+/* ---------- iPhone / small-screen polish ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (max-width: 899px) {
+  /* Safari zooms the page into any text box under 16px and stays zoomed; 16px stops that. */
+  .input, select, input[type='text'], input:not([type]), textarea { font-size: 16px; }
+  /* Room for the notch / clock when opened from the Home Screen (status bar is translucent there). */
+  .topbar { height: calc(56px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  .fullscreen { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .modal-wrap { padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+  .modal { max-height: 100%; width: 100%; }
+  #toast { top: calc(12px + env(safe-area-inset-top)); max-width: calc(100vw - 32px); white-space: normal; text-align: center; }
+  .tab { min-width: 0; }
+  .tab .ico + span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+}
+@media (max-width: 640px) {
+  /* Side-by-side "mascot + text" rows: let the text drop under the picture instead of squeezing into a sliver. */
+  .wrapx > .grow { flex-basis: 230px; }
+  .profile-id .mascot { display: none; }
+  .profile-id .grow { flex-basis: 150px; }
+  .dream-title, .ideal-title { font-size: 24px; }
+  .soul-title { font-size: 28px !important; line-height: 1.15; }
+  .career-title { font-size: 30px; }
+  .dream .btn[style*='width:auto'], .empty .btn[style*='width:auto'] { width: 100% !important; }
+  .modal-actions { flex-wrap: wrap; }
+  .modal-actions .btn { flex: 1 1 140px; }
+}
