@@ -722,3 +722,16 @@ iframe.tavus { position: absolute; inset: 0; width: 100%; height: 100%; border: 
 .member.add { align-items: stretch; text-align: left; }
 .member .tag { margin-top: 8px; }
 .company-card textarea { margin-top: 12px; }
+
+/* ---------- step 3: booking the live call ---------- */
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+.slot { padding: 11px 10px; border-radius: 12px; border: 1px solid var(--line2); font-weight: 700; font-size: 13px; text-align: center; }
+.slot.on { border-color: var(--lime); background: rgba(var(--lime-rgb), 0.1); color: var(--lime); }
+.booked { padding: 14px; border-radius: 14px; background: rgba(92, 200, 255, 0.07); border: 1px solid rgba(92, 200, 255, 0.3); }
+.booked .h2 { margin: 0; }
+.rate { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.rate button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 4px; border-radius: 12px; border: 1px solid var(--line2); text-align: center; }
+.rate button b { font-size: 20px; }
+.rate button span { font-size: 10px; color: var(--dim); font-weight: 700; }
+.rate button.on { border-color: var(--lime); background: rgba(var(--lime-rgb), 0.1); }
+.rate button.on b { color: var(--lime); }

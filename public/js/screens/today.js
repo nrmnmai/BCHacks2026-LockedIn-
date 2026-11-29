@@ -6,7 +6,7 @@ import { TIER_NAMES } from '../tasks.js';
 import { state, solve, roles, getBiz, streak } from '../store.js';
 import { esc, bar, scoreBadge, tag, burst, floatUp, avatar, timeLeft } from '../ui.js';
 import { lockieSays, tipOfDay } from '../mascot.js';
-import { myApps, now } from '../store.js';
+import { myApps, now, slotLabel } from '../store.js';
 import { todayNum } from '../streak.js';
 
 function taskRow(t, done) {
@@ -26,7 +26,7 @@ function nudges() {
   return todo
     .map((a) => {
       const biz = getBiz(a.bizId);
-      const what = { offered: `accept within ${timeLeft(a.acceptBy - now())}`, matched: 'step 1: written test', tested: 'step 2: AI interview', final: 'step 3: final culture chat' }[a.stage];
+      const what = { offered: `accept within ${timeLeft(a.acceptBy - now())}`, matched: 'step 1: written test', tested: 'step 2: AI interview', final: a.finalInvite?.booked ? `final call ${slotLabel(a.finalInvite.booked)}` : 'step 3: book your final call' }[a.stage];
       return `<button class="card nudge fx" data-action="tab" data-tab="matches">
         <span class="logo-tile sm">${biz.logo}</span>
         <span class="grow"><b>${esc(a.roleTitle)} · ${esc(biz.name)}</b><div class="dim">🧩 Your LockedIn offer: ${what}</div></span>

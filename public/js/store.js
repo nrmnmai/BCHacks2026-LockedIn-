@@ -435,18 +435,73 @@ export function sendOffers(searchId, candIds) {
   commit();
 }
 
-export function inviteFinal(appId) {
+// ---------------------------------------------------------------- step 3: the one live interview
+
+export const CALL_METHODS = { video: '🎥 Video call', phone: '📞 Phone call', person: '🏢 In person' };
+
+/** Upcoming weekday time slots (10:00, 13:00, 15:30) for booking the final call. */
+export function nextSlots(count = 9) {
+  const out = [];
+  const start = new Date(now());
+  for (let day = 1; out.length < count && day < 21; day++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + day);
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    for (const [h, m] of [[10, 0], [13, 0], [15, 30]]) {
+      if (out.length >= count) break;
+      const s = new Date(d);
+      s.setHours(h, m, 0, 0);
+      out.push(s.getTime());
+    }
+  }
+  return out;
+}
+export const slotLabel = (ms) => new Date(ms).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+/** A free video room for the call (Jitsi Meet, no install needed). */
+export const callLink = (a) => `https://meet.jit.si/LockedIn-${a.id}`;
+
+/** Employer invites a candidate to the one live interview, offering a few time slots. */
+export function inviteFinal(appId, { slots, method = 'video', note = '' } = {}) {
   const a = state.apps.find((x) => x.id === appId);
   if (!a) return;
   a.stage = 'final';
   a.finalInvitedAt = now();
-  if (a.sim) a.sim.final = now() + rand(6000, 12000);
+  a.finalInvite = { slots: slots?.length ? slots : nextSlots(4), method, note, booked: null };
+  if (a.sim) a.sim.book = now() + rand(5000, 10000);
   if (a.candId === 'me') {
     const biz = getBiz(a.bizId);
-    message({ from: biz.name, logo: biz.logo, roleTitle: a.roleTitle, kind: 'final', text: `You made the final round for ${a.roleTitle}! One relaxed culture chat with the team and you're done.` });
+    message({
+      from: biz.name,
+      logo: biz.logo,
+      roleTitle: a.roleTitle,
+      kind: 'final',
+      text: `You made the final round for ${a.roleTitle}! Pick a time for one live ${CALL_METHODS[method].slice(2).toLowerCase()} with ${biz.manager?.name || 'the team'}. It's the only live interview in the whole process.`,
+    });
   }
   play('send');
-  toast('🎯 Final culture interview sent');
+  toast('📅 Final interview invite sent');
+  commit();
+}
+
+/** Candidate picks one of the offered times. */
+export function bookSlot(appId, ms) {
+  const a = state.apps.find((x) => x.id === appId);
+  if (!a) return;
+  if (!a.finalInvite) a.finalInvite = { slots: nextSlots(4), method: 'video', note: '', booked: null };
+  a.finalInvite.booked = ms;
+  play('lock');
+  toast(`📅 Booked: ${slotLabel(ms)}`);
+  commit();
+}
+
+/** After the live call: the employer rates culture fit 1-5 (simulated employers decide on their own). */
+export function markCallDone(appId, rating = 4, notes = '') {
+  const a = state.apps.find((x) => x.id === appId);
+  if (!a) return;
+  a.final = { score: rating * 20, rating, notes };
+  if (a.simulatedEmployer) a.decideAt = now() + 4000;
+  play('check');
+  toast(a.simulatedEmployer ? '✅ Call done · they’re deciding' : `✅ Call logged · culture fit ${rating}/5`);
   commit();
 }
 
@@ -572,9 +627,10 @@ export function tick() {
         a.total = totalScore(a);
         say(`🎥 ${c.name} finished the AI interview · ${a.total}`);
       }
-      if (a.stage === 'final' && a.sim.final && t >= a.sim.final && !a.final) {
-        a.final = { score: a.sim.finalScore, feedback: 'Great culture conversation.' };
-        say(`🤝 ${c.name} finished the final culture interview`);
+      if (a.stage === 'final' && a.finalInvite && !a.finalInvite.booked && a.sim.book && t >= a.sim.book) {
+        const s = a.finalInvite.slots;
+        a.finalInvite.booked = s[Math.floor(Math.random() * Math.min(2, s.length))];
+        say(`📅 ${c.name} booked a final interview: ${slotLabel(a.finalInvite.booked)}`);
       }
     }
 
@@ -584,8 +640,9 @@ export function tick() {
         delete a.finalInviteAt;
         if ((a.total ?? 0) >= 50) {
           a.stage = 'final';
+          a.finalInvite = { slots: nextSlots(4), method: 'video', note: '', booked: null };
           const biz = getBiz(a.bizId);
-          message({ from: biz.name, logo: biz.logo, roleTitle: a.roleTitle, kind: 'final', text: `The AI ranked you near the top for ${a.roleTitle}. You're invited to the final culture interview with ${biz.manager?.name || 'the team'}!` });
+          message({ from: biz.name, logo: biz.logo, roleTitle: a.roleTitle, kind: 'final', text: `The AI ranked you near the top for ${a.roleTitle}! Pick a time for one live video call with ${biz.manager?.name || 'the team'}. It's the only live interview in the process.` });
           play('send');
           say(`🎯 Final round invite from ${biz.name}`);
         } else {

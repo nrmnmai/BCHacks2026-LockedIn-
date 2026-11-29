@@ -2,7 +2,8 @@
 import { ai, aiBadge } from '../ai.js';
 import { mascot } from '../mascot.js';
 import { state, appsFor, candById, now, DAY, ACCEPT_DAYS, inviteFinal, hire, passOn, sendOffers, skipDay, setRankNotes, commit } from '../store.js';
-import { esc, avatar, stagePill, timeLeft, bar } from '../ui.js';
+import { esc, avatar, stagePill, timeLeft, bar, modal, burst } from '../ui.js';
+import { CALL_METHODS, nextSlots, slotLabel, callLink, markCallDone } from '../store.js';
 import { openCandidate } from './shared.js';
 
 let selected = null;
@@ -13,13 +14,19 @@ const search = () => state.searches.find((s) => s.id === selected) || state.sear
 
 function shortlistRow(a, i) {
   const c = candById(a.candId);
+  const inv = a.finalInvite;
   const actions =
     a.stage === 'interviewed'
-      ? `<button class="btn fx" data-action="pFinal" data-id="${a.id}">🎯 Send final interview</button>`
+      ? `<button class="btn fx" data-action="pFinal" data-id="${a.id}">📅 Invite to final interview</button>`
       : a.stage === 'final'
       ? a.final
-        ? `<div class="btns"><button class="btn ghost fx" data-action="pPass" data-id="${a.id}">Pass</button><button class="btn fx" data-action="pHire" data-id="${a.id}" data-sound="none">🎉 Hire</button></div>`
-        : `<div class="waiting">${mascot('think', 36)}<span>${c.isMe ? 'Waiting for you to do the final interview (switch to the job-seeker side)' : 'Final culture interview in progress…'}</span></div>`
+        ? `<p class="dim mt8">✅ Call done · culture fit <b style="color:var(--text)">${a.final.rating ?? Math.round(a.final.score / 20)}/5</b>${a.final.notes ? ` · “${esc(a.final.notes)}”` : ''}</p>
+           <div class="btns"><button class="btn ghost fx" data-action="pPass" data-id="${a.id}">Pass</button><button class="btn fx" data-action="pHire" data-id="${a.id}" data-sound="none">🎉 Hire</button></div>`
+        : inv?.booked
+        ? `<div class="booked mt8"><b>📅 ${slotLabel(inv.booked)}</b><div class="dim">${esc(CALL_METHODS[inv.method])} · 30 min</div></div>
+           <div class="btns">${inv.method === 'video' ? `<a class="btn ghost fx" href="${callLink(a)}" target="_blank" rel="noopener noreferrer">🎥 Join call</a>` : ''}
+           <button class="btn fx" data-action="pRate" data-id="${a.id}">✅ Call done · rate fit</button></div>`
+        : `<div class="waiting mt8">${mascot('think', 36)}<span>Waiting for ${esc(c.name)} to pick one of ${inv?.slots?.length || 4} times${c.isMe ? ' (switch to the job-seeker side to book it)' : '…'}</span></div>`
       : a.stage === 'hired'
       ? `<div class="btn locked">🎉 Hired · on your team</div>`
       : '';
@@ -136,13 +143,72 @@ export function afterRender() {
   ensureNotes();
 }
 
+/** Popup: pick times + format for the one live interview. */
+function openInvite(appId) {
+  const a = state.apps.find((x) => x.id === appId);
+  const c = candById(a.candId);
+  const slots = nextSlots(9);
+  let method = 'video';
+  const m = modal(`
+    <div class="row gap12">${avatar(c.photo, c.name, 48, 'ring')}<div><div class="h2">Invite ${esc(c.name)} to the final interview</div>
+      <div class="dim">The only live interview in the process. Offer a few times and they pick one.</div></div></div>
+    <div class="label mt16">Format</div>
+    <div class="chips" data-methods>${Object.entries(CALL_METHODS).map(([k, v]) => `<button class="chip fx ${k === method ? 'on' : ''}" data-m="${k}">${v}</button>`).join('')}</div>
+    <div class="label mt16">Times to offer</div>
+    <div class="slots">${slots.map((ms, i) => `<button class="slot fx ${i < 4 ? 'on' : ''}" data-t="${ms}">${slotLabel(ms)}</button>`).join('')}</div>
+    <textarea class="input" data-note placeholder="Optional note, e.g. You'll meet Riya and me. Totally casual!"></textarea>
+    <button class="btn fx" data-send>📅 Send invite</button>`);
+  m.addEventListener('click', (e) => {
+    const mb = e.target.closest('[data-m]');
+    if (mb) {
+      method = mb.dataset.m;
+      m.querySelectorAll('[data-m]').forEach((b) => b.classList.toggle('on', b === mb));
+    }
+    const sb = e.target.closest('.slot');
+    if (sb) sb.classList.toggle('on');
+    const send = e.target.closest('[data-send]');
+    if (send) {
+      const picked = [...m.querySelectorAll('.slot.on')].map((b) => Number(b.dataset.t));
+      if (!picked.length) return;
+      burst(send);
+      inviteFinal(appId, { slots: picked, method, note: m.querySelector('[data-note]').value.trim() });
+      m.close();
+    }
+  });
+}
+
+/** Popup: after the live call, rate culture fit. */
+function openRate(appId) {
+  const a = state.apps.find((x) => x.id === appId);
+  const c = candById(a.candId);
+  const LABELS = ['Not a fit', 'Some doubts', 'Good', 'Great fit', 'Perfect fit'];
+  let rating = 4;
+  const m = modal(`
+    <div class="row gap12">${avatar(c.photo, c.name, 48, 'ring')}<div><div class="h2">How did the call with ${esc(c.name)} go?</div><div class="dim">Rate culture and team fit. You'll hire or pass next.</div></div></div>
+    <div class="rate mt16">${LABELS.map((l, i) => `<button class="fx ${i + 1 === rating ? 'on' : ''}" data-r="${i + 1}"><b>${i + 1}</b><span>${l}</span></button>`).join('')}</div>
+    <textarea class="input" data-notes placeholder="Notes for your team (optional)"></textarea>
+    <button class="btn fx" data-save>Save</button>`);
+  m.addEventListener('click', (e) => {
+    const rb = e.target.closest('[data-r]');
+    if (rb) {
+      rating = Number(rb.dataset.r);
+      m.querySelectorAll('[data-r]').forEach((b) => b.classList.toggle('on', b === rb));
+    }
+    if (e.target.closest('[data-save]')) {
+      markCallDone(appId, rating, m.querySelector('[data-notes]').value.trim());
+      m.close();
+    }
+  });
+}
+
 export const actions = {
   pSelect: (el) => {
     selected = el.dataset.id;
     commit();
   },
   pSkip: () => skipDay(),
-  pFinal: (el) => inviteFinal(el.dataset.id),
+  pFinal: (el) => openInvite(el.dataset.id),
+  pRate: (el) => openRate(el.dataset.id),
   pHire: (el) => hire(el.dataset.id),
   pPass: (el) => confirm('Pass on this candidate? They’ll get kind feedback.') && passOn(el.dataset.id),
   pProfile: (el) => openCandidate(candById(el.dataset.id)),

@@ -7,6 +7,7 @@ import { mountMaps } from '../map.js';
 import { coverStyle } from '../people.js';
 import { reachable } from '../places.js';
 import { state, roles, getBiz, getRole, myApps, now, meCandidate, acceptOffer, declineOffer, expressInterest, updateSeeker, setTarget } from '../store.js';
+import { CALL_METHODS, nextSlots, slotLabel, callLink, bookSlot, markCallDone } from '../store.js';
 import { esc, avatar, mini, scoreBadge, stepper, timeLeft, burst } from '../ui.js';
 import { openTest } from './test.js';
 import { openInterview } from './interview.js';
@@ -31,11 +32,19 @@ function offerBody(a, biz) {
     case 'interviewed':
       return `<p>Test <b>${a.test.score}</b> · Interview <b>${a.interview.score}</b> · Fit <b>${a.fit}</b> → overall <b class="glow-lime">${a.total}</b></p>
         <div class="waiting mt12">${mascot('think', 44)}<span>AI is ranking you against every candidate. ${esc(biz.name)} reviews the ranked list and picks who goes to the final round.</span></div>`;
-    case 'final':
-      return a.final
-        ? `<div class="waiting mt12">${mascot('happy', 44)}<span>Final interview done (culture ${a.final.score}). ${esc(biz.name)} is deciding. On LockedIn you'll hear back either way.</span></div>`
-        : `<p>🎯 <b>You made the final round!</b> Step 3 · a relaxed culture chat with ${esc(mgr)}.</p>
-           <button class="btn fx" data-action="mFinal" data-id="${a.id}">🤝 Join the final culture interview</button>`;
+    case 'final': {
+      const inv = a.finalInvite || { slots: nextSlots(4), method: 'video', booked: null };
+      if (a.final)
+        return `<div class="waiting mt12">${mascot('happy', 44)}<span>Call done! ${esc(biz.name)} is deciding. On LockedIn you'll hear back either way.</span></div>`;
+      if (!inv.booked)
+        return `<p>🎯 <b>You made the final round!</b> Step 3 · one live ${esc(CALL_METHODS[inv.method].slice(2).toLowerCase())} with ${esc(mgr)}. It's the only live interview in the whole process. Pick a time:</p>
+          <div class="slots">${inv.slots.map((ms) => `<button class="slot fx" data-action="mBook" data-id="${a.id}" data-t="${ms}" data-sound="none">${slotLabel(ms)}</button>`).join('')}</div>
+          ${inv.note ? `<p class="dim mt8">“${esc(inv.note)}”</p>` : ''}`;
+      return `<div class="booked mt12"><div class="h2">📅 ${slotLabel(inv.booked)}</div><div class="dim">${esc(CALL_METHODS[inv.method])} with ${esc(mgr)} · ${esc(biz.name)} · 30 min</div></div>
+        <div class="btns">${inv.method === 'video' ? `<a class="btn fx" href="${callLink(a)}" target="_blank" rel="noopener noreferrer" data-sound="send">🎥 Join video call</a>` : ''}
+        <button class="btn ghost fx" data-action="mIcs" data-id="${a.id}">📆 Add to calendar</button></div>
+        ${a.simulatedEmployer ? `<button class="chip fx mt12" data-action="mCallDone" data-id="${a.id}">Demo: mark the call as done</button>` : `<p class="dim small mt8">After the call, ${esc(biz.name)} will let you know either way. No ghosting.</p>`}`;
+    }
     case 'hired':
       return `<div class="hired-banner">${mascot('cheer', 56, 'bounce')}<div><b>You're hired! 🎉</b><div class="dim">${Math.max(1, Math.round((a.hiredAt - a.offeredAt) / 86400000))} day(s) from offer to hire, with 1 human interview.</div></div></div>`;
   }
@@ -102,6 +111,37 @@ function roleCard({ role, biz, m, reach, app }) {
   </div>`;
 }
 
+/** Download a calendar file (.ics) for the booked final call. Works with Google, Outlook and Apple calendars. */
+function downloadIcs(a) {
+  const biz = getBiz(a.bizId);
+  const inv = a.finalInvite;
+  const start = new Date(inv.booked);
+  const end = new Date(start.getTime() + 30 * 60000);
+  const f = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const where = inv.method === 'video' ? callLink(a) : inv.method === 'person' ? biz.city || '' : 'Phone call';
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//LockedIn//EN',
+    'BEGIN:VEVENT',
+    `UID:${a.id}@lockedin`,
+    `DTSTAMP:${f(new Date())}`,
+    `DTSTART:${f(start)}`,
+    `DTEND:${f(end)}`,
+    `SUMMARY:Final interview: ${a.roleTitle} · ${biz.name}`,
+    `DESCRIPTION:${CALL_METHODS[inv.method].slice(2)} with ${biz.manager?.name || biz.name}. Booked on LockedIn.`,
+    `LOCATION:${where}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'lockedin-final-interview.ics';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function render() {
   const me = meCandidate();
   const apps = myApps().filter((a) => ACTIVE.includes(a.stage)).sort((a, b) => ACTIVE.indexOf(a.stage) - ACTIVE.indexOf(b.stage));
@@ -147,7 +187,12 @@ export const actions = {
   mDecline: (el) => confirm('Decline this offer?') && declineOffer(el.dataset.id),
   mTest: (el) => openTest(state.apps.find((a) => a.id === el.dataset.id)),
   mInterview: (el) => openInterview(state.apps.find((a) => a.id === el.dataset.id), 'comms'),
-  mFinal: (el) => openInterview(state.apps.find((a) => a.id === el.dataset.id), 'culture'),
+  mBook: (el) => {
+    burst(el);
+    bookSlot(el.dataset.id, Number(el.dataset.t));
+  },
+  mCallDone: (el) => markCallDone(el.dataset.id, 4),
+  mIcs: (el) => downloadIcs(state.apps.find((a) => a.id === el.dataset.id)),
   mInterest: (el) => {
     burst(el);
     expressInterest(el.dataset.role);
