@@ -1,5 +1,5 @@
 // Tiny location maps. Put <div class="mini-map" data-map="City" data-km="25" data-remote="1"></div> in any HTML;
-// mountMaps() turns them into real maps (Leaflet + CARTO dark tiles), or a stylized fallback if offline.
+// mountMaps() turns them into real maps (Leaflet + OpenStreetMap tiles, darkened in CSS), or a stylized fallback if offline.
 import { coords, cityLabel, km as distanceKm } from './places.js';
 
 function fallback(el, city, radius, city2) {
@@ -42,9 +42,9 @@ function realMap(el, city, radius, city2) {
     el.addEventListener('mouseleave', () => map.scrollWheelZoom.disable());
     // Clicks inside the map shouldn't trigger the card/button underneath.
     L.DomEvent.disableClickPropagation(el);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '© OpenStreetMap · © CARTO',
-      subdomains: 'abcd',
+    // Free OpenStreetMap tiles (no API key). CSS in styles.css turns them dark to match the app.
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
       maxZoom: 19,
     }).addTo(map);
     L.circle([lat, lng], { radius: radius * 1000, color: '#c6ff3d', weight: 2, fillColor: '#c6ff3d', fillOpacity: 0.1 }).addTo(map);
