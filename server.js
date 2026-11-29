@@ -15,6 +15,8 @@ if (fs.existsSync(envFile)) {
 }
 
 const { handleJobs } = require('./server/jobsource');
+const { handleAI, provider } = require('./server/ai');
+const tavus = require('./server/tavus');
 
 const PUBLIC = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;
@@ -30,6 +32,13 @@ const TYPES = {
 
 const server = http.createServer((req, res) => {
   if (req.url.startsWith('/api/jobs')) return handleJobs(req, res);
+  if (req.url === '/api/ai' && req.method === 'POST') return handleAI(req, res);
+  if (req.url === '/api/tavus/start' && req.method === 'POST') return tavus.start(req, res);
+  if (req.url === '/api/tavus/end' && req.method === 'POST') return tavus.end(req, res);
+  if (req.url === '/api/status') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ ai: !!provider(), provider: provider(), tavus: tavus.configured(), jobs: true }));
+  }
 
   let file;
   try {
@@ -68,5 +77,8 @@ server.listen(PORT, '0.0.0.0', () => {
     }
   }
   const keys = process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY;
-  console.log(`\n  Job feed: ${keys ? 'Adzuna (all careers) ✓' : 'Jobicy + Arbeitnow (add Adzuna keys in .env for every career)'}\n`);
+  console.log(`\n  Job feed:        ${keys ? 'Adzuna (all careers) ✓' : 'Jobicy + Arbeitnow (add Adzuna keys in .env for every career)'}`);
+  const ai = provider();
+  console.log(`  AI:              ${ai ? `${ai === 'gemini' ? 'Google Gemini' : 'Claude'} ✓` : 'off: add GEMINI_API_KEY or ANTHROPIC_API_KEY to .env (built-in fallbacks in use)'}`);
+  console.log(`  AI interviewer:  ${tavus.configured() ? 'Tavus real-time AI human ✓' : 'built-in (add TAVUS_API_KEY + TAVUS_FACE_ID for a photoreal one)'}\n`);
 });

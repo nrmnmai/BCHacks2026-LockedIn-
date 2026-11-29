@@ -1,23 +1,24 @@
 // Inbox: replies from businesses + jobs saved from Doomscroll.
 import { state, toggleSave } from '../store.js';
-import { esc } from '../ui.js';
+import { esc, avatar } from '../ui.js';
 
 export function render() {
   const messages = state.inbox.length
     ? state.inbox
         .map(
           (m) => `
-      <div class="card ${m.kind === 'interest' ? 'lit' : ''}">
+      <div class="card ${['interest','offer','hired'].includes(m.kind) ? 'lit' : ''}">
         <div class="msg-head">
-          <span class="e">${m.logo}</span>
+          ${m.photo ? avatar(m.photo, m.from, 40) : `<span class="e">${m.logo}</span>`}
           <div class="grow"><div class="h2">${esc(m.from)}</div><div class="dim">Re: ${esc(m.roleTitle)}${m.simulated ? ' · simulated reply (demo)' : ''}</div></div>
-          <span style="font-size:20px">${m.kind === 'interest' ? '🎉' : '📝'}</span>
+          <span style="font-size:20px">${{ offer: '🧩', final: '🎯', hired: '🎉', interest: '🎉' }[m.kind] || '📝'}</span>
         </div>
         <p class="mt12">${esc(m.text)}</p>
+        ${['offer', 'final', 'hired'].includes(m.kind) ? `<button class="btn fx" data-action="tab" data-tab="matches">${m.kind === 'offer' ? '🧩 View offer' : m.kind === 'final' ? '🤝 Go to final interview' : '🎉 See it'}</button>` : ''}
       </div>`
         )
         .join('')
-    : `<button class="card fx" data-action="tab" data-tab="perfect">Nothing yet. Lock in on a role in Perfect Matches →</button>`;
+    : `<button class="card fx" data-action="tab" data-tab="matches">Nothing yet. Say “I'm interested” on a role in Perfect Matches →</button>`;
 
   const saved = state.saved.length
     ? state.saved

@@ -32,6 +32,77 @@ export const scale = (value, action, key) =>
 
 export const muteButton = () => `<button class="pill fx" data-action="mute" data-sound="none">${isMuted() ? '🔇' : '🔊'}</button>`;
 
+/** Round photo with an initial underneath (shown if the photo can't load). */
+export const avatar = (src, name = '?', size = 40, cls = '') =>
+  `<span class="av ${cls}" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.42)}px" data-i="${esc(String(name).charAt(0).toUpperCase())}">${
+    src ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">` : ''
+  }</span>`;
+
+/** Hiring steps, shown on offers and in the pipeline. */
+export const STEPS = [
+  ['offered', 'Offer'],
+  ['matched', 'LockFit'],
+  ['tested', '1 · Test'],
+  ['interviewed', '2 · AI interview'],
+  ['final', '3 · Final'],
+  ['hired', 'Hired'],
+];
+const ORDER = ['interested', 'offered', 'matched', 'tested', 'interviewed', 'final', 'hired'];
+export const stageIndex = (stage) => ORDER.indexOf(stage) - 1;
+export function stepper(stage) {
+  const at = stageIndex(stage);
+  return `<div class="stepper">${STEPS.map(
+    ([, label], i) => `<div class="step ${i < at ? 'done' : i === at ? 'now' : ''}"><i></i><span>${label}</span></div>`
+  ).join('')}</div>`;
+}
+
+export const STAGE_LABEL = {
+  interested: ['👋 Interested', 'dim'],
+  offered: ['🧩 Offer sent', 'ice'],
+  matched: ['🔒 LockFit', 'lime'],
+  tested: ['📝 Test done', 'lime'],
+  interviewed: ['🎥 Interviewed', 'lime'],
+  final: ['🎯 Final round', 'warn'],
+  hired: ['🎉 Hired', 'lime'],
+  declined: ['Declined', 'dim'],
+  expired: ['Expired', 'dim'],
+  passed: ['Passed', 'dim'],
+};
+export const stagePill = (stage) => {
+  const [l, c] = STAGE_LABEL[stage] || [stage, 'dim'];
+  return `<span class="stage-pill ${c}">${l}</span>`;
+};
+
+/** Countdown text like "2d 4h left". */
+export function timeLeft(ms) {
+  if (ms <= 0) return 'expired';
+  const d = Math.floor(ms / 86400000);
+  const h = Math.floor((ms % 86400000) / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  return d ? `${d}d ${h}h left` : h ? `${h}h ${m}m left` : `${Math.max(1, m)}m left`;
+}
+
+// ---------------------------------------------------------------- modal
+
+/** Open a centered popup in the overlay layer. Returns the element; closes on backdrop click or [data-close]. */
+export function modal(html, cls = '') {
+  const root = document.getElementById('overlay');
+  const el = document.createElement('div');
+  el.className = 'modal-wrap';
+  el.innerHTML = `<div class="modal card ${cls}"><button class="modal-x fx" data-close>✕</button>${html}</div>`;
+  root.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('in'));
+  const close = () => {
+    el.classList.remove('in');
+    setTimeout(() => el.remove(), 200);
+  };
+  el.addEventListener('click', (e) => {
+    if (e.target === el || e.target.closest('[data-close]')) close();
+  });
+  el.close = close;
+  return el;
+}
+
 // ---------------------------------------------------------------- app frame
 
 /**

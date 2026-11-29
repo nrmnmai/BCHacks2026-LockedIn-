@@ -1,0 +1,189 @@
+// LockedIn's AI features, powered by Claude or Google Gemini. API keys stay on the server (.env), never in the browser.
+// Pick a provider with AI_PROVIDER=claude|gemini, or just set one key and it's used automatically.
+// Every task returns JSON in a fixed shape; the browser has a built-in fallback for each one (public/js/ai-fallback.js),
+// so the demo still works if the key is missing or a call fails.
+
+const SKILLS = ['Communication', 'Problem Solving', 'Customer Service', 'Sales', 'Patient Care', 'Project Management', 'Data Analysis', 'Coding', 'Design', 'Writing', 'Leadership', 'Safety & Trades'];
+const TRAITS = 'Collaboration (1 solo … 5 team on everything), Independence (1 clear direction … 5 give me the problem), Pace (1 steady … 5 fast), Structure (1 figure it out … 5 process)';
+
+const TASKS = {
+  soulSearch: {
+    max: 900,
+    prompt: (i) => `An employer described the person they want to hire. Turn it into an ideal candidate profile.
+Employer vision: """${i.vision}"""
+Company industry: ${i.field}. Location: ${i.city}.
+Skills must come only from this list, with a required level 1-5: ${SKILLS.join(', ')}. Pick 3 to 5 skills.
+Traits (1-5 each): ${TRAITS}.
+Return JSON: {"title": string job title, "summary": one sentence describing the role, "skills": {skill: level}, "traits": {"Collaboration":n,"Independence":n,"Pace":n,"Structure":n}, "remoteOk": boolean, "persona": two sentences describing the perfect person, written warmly}`,
+  },
+  dreamJob: {
+    max: 900,
+    prompt: (i) => `Design this job seeker's realistic dream job, based on their profile.
+Profile: ${JSON.stringify(i)}
+Skills use a 1-5 scale. Only use these skill names: ${SKILLS.join(', ')}.
+Return JSON: {"title": string, "companyType": short phrase, "pitch": 2 sentences in second person, "dayInLife": [3 short strings], "whyYou": [3 short strings tied to their actual skills/traits], "skillsToBuild": [{"skill": name, "level": target 1-5}] (1-3 items), "where": short location phrase respecting their city/radius/remote, "pay": typical pay range in CAD}`,
+  },
+  test: {
+    max: 2500,
+    prompt: (i) => `Write a short written proficiency test for the role "${i.title}". Required skills and levels (1-5): ${JSON.stringify(i.skills)}.
+Write 5 multiple-choice questions that test real, practical ability in those skills (scenario-based, not trivia), harder for higher levels. Each has 4 options and exactly one correct answer. Optional "code" field only for coding/data questions (keep under 8 lines).
+Return JSON: {"questions": [{"skill": name, "q": question, "code": string or "", "options": [4 strings], "answer": index 0-3, "explain": one sentence}]}`,
+  },
+  interviewQuestions: {
+    max: 700,
+    prompt: (i) =>
+      i.mode === 'culture'
+        ? `You are ${i.manager}, hiring manager at ${i.company}. Write a friendly final culture-fit interview for ${i.name} for the role "${i.title}". Team culture: ${JSON.stringify(i.traits)}.
+Return JSON: {"greeting": 1-2 spoken sentences, "questions": [3 open questions about values, teamwork, work style], "closing": 1 spoken sentence}`
+        : `You are Ava, a warm, professional AI interviewer for LockedIn. Write a short video interview that tests communication for ${i.name}, applying to "${i.title}" (skills: ${Object.keys(i.skills || {}).join(', ')}).
+Return JSON: {"greeting": 1-2 spoken sentences, "questions": [3 open questions; one about explaining something complex, one about a conflict or challenge, one role-specific], "closing": 1 spoken sentence}`,
+  },
+  interviewAck: {
+    max: 200,
+    prompt: (i) => `You are a friendly interviewer. The candidate answered.
+Question: ${i.question}
+Answer: ${i.answer}
+Reply with one short, natural spoken acknowledgement (max 20 words) that references something specific they said. Do not ask a new question.
+Return JSON: {"reply": string}`,
+  },
+  interviewScore: {
+    max: 700,
+    prompt: (i) => `Score this ${i.mode === 'culture' ? 'culture-fit' : 'communication'} interview for "${i.title}" fairly. Transcribed answers may contain speech-to-text errors; don't penalize those.
+${JSON.stringify(i.qa)}
+Return JSON: {"score": 0-100 overall, "clarity": 0-100, "structure": 0-100, "confidence": 0-100, "feedback": 2 sentences of specific, kind feedback, "highlight": one short quote or paraphrase of their best moment}`,
+  },
+  resumeReview: {
+    max: 1200,
+    prompt: (i) => `Review this resume like a sharp, kind career coach. Connect advice to their career path on LockedIn.
+Resume: ${JSON.stringify(i.resume)}
+Field: ${i.field}. Verified skill levels (1-5, earned through daily practice): ${JSON.stringify(i.skills)}.
+Current career stage: ${i.stage}. North-star goal: ${i.target}. Skill gaps to the goal: ${JSON.stringify(i.gaps)}.
+Return JSON: {"score": 0-100, "summary": one sentence verdict, "strengths": [2-3 strings], "improvements": [{"issue": string, "fix": concrete rewrite or action}] (3 items), "careerLinks": [{"text": how this connects to reaching their goal, "goal": a short goal they could add}] (2 items)}`,
+  },
+  rankNotes: {
+    max: 900,
+    prompt: (i) => `You rank candidates for "${i.title}". Scores are 0-100: test (proficiency), interview (communication), fit (skills + culture).
+${JSON.stringify(i.candidates)}
+Write one short note per candidate (max 18 words) saying why they rank where they do.
+Return JSON: {"notes": {candidateId: note}}`,
+  },
+};
+
+const MODEL = () => process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
+const SYSTEM = 'You power LockedIn, a modern hiring and career app. Reply with a single valid JSON object only: no markdown, no prose.';
+
+/** Which AI is active: 'claude', 'gemini', or null. */
+function provider() {
+  const want = (process.env.AI_PROVIDER || '').toLowerCase();
+  const claude = !!process.env.ANTHROPIC_API_KEY;
+  const gemini = !!process.env.GEMINI_API_KEY;
+  if (want === 'gemini' && gemini) return 'gemini';
+  if (want === 'claude' && claude) return 'claude';
+  return claude ? 'claude' : gemini ? 'gemini' : null;
+}
+
+// Gemini model names change over time; try these in order until one exists.
+const GEMINI_MODELS = () => [process.env.GEMINI_MODEL, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-latest'].filter(Boolean);
+
+async function callGemini(prompt, maxTokens, signal) {
+  let lastErr;
+  for (const model of GEMINI_MODELS()) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      signal,
+      headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: maxTokens * 2 + 512, responseMimeType: 'application/json', temperature: 0.7 },
+      }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 404) {
+      lastErr = new Error(`Gemini model ${model} not found`);
+      continue; // try the next model name
+    }
+    if (!r.ok) throw new Error(`Gemini ${r.status}: ${data?.error?.message || 'error'}`);
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const text = parts.map((p) => p.text || '').join('');
+    if (!text) throw new Error(`Gemini returned no text (${data?.candidates?.[0]?.finishReason || 'unknown'})`);
+    return text;
+  }
+  throw lastErr || new Error('No Gemini model available');
+}
+
+async function callClaude(prompt, maxTokens, signal) {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    signal,
+    headers: {
+      'x-api-key': process.env.ANTHROPIC_API_KEY,
+      'anthropic-version': process.env.ANTHROPIC_VERSION || '2023-06-01',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ model: MODEL(), max_tokens: maxTokens, system: SYSTEM, messages: [{ role: 'user', content: prompt }] }),
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(`Claude ${r.status}: ${data?.error?.message || 'error'}`);
+  return (data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('');
+}
+
+function extractJSON(text) {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end < start) throw new Error('No JSON in reply');
+  return JSON.parse(text.slice(start, end + 1));
+}
+
+async function runTask(task, input) {
+  const p = provider();
+  if (!p) throw Object.assign(new Error('No AI key in .env'), { code: 'nokey' });
+  const def = TASKS[task];
+  if (!def) throw new Error(`Unknown task ${task}`);
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 45000);
+  try {
+    const prompt = def.prompt(input || {});
+    const text = p === 'gemini' ? await callGemini(prompt, def.max, ctl.signal) : await callClaude(prompt, def.max, ctl.signal);
+    return { result: extractJSON(text), provider: p };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (c) => {
+      raw += c;
+      if (raw.length > 200000) req.destroy();
+    });
+    req.on('end', () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+const send = (res, code, body) => {
+  res.writeHead(code, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(body));
+};
+
+/** POST /api/ai  { task, input } -> { result } */
+async function handleAI(req, res) {
+  try {
+    const { task, input } = await readBody(req);
+    const { result, provider: used } = await runTask(task, input);
+    send(res, 200, { result, provider: used });
+  } catch (e) {
+    if (e.code !== 'nokey') console.warn('[ai]', e.message);
+    send(res, e.code === 'nokey' ? 503 : 502, { error: e.message });
+  }
+}
+
+module.exports = { handleAI, readBody, send, provider };

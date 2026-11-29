@@ -1,8 +1,12 @@
 // Profile & Streak: who you are, your streak (Liftoff-style), verified skills, and work style.
 import { fieldOf, TRAIT_HINTS, TRAITS } from '../data.js';
 import { dateOf, FRIENDS, MILESTONES, nextRank, rankFor, RANKS, todayNum, weekdayLetter } from '../streak.js';
-import { state, setSeekerTrait, resetDemo, level, streak } from '../store.js';
-import { esc, bar, scale } from '../ui.js';
+import { state, setSeekerTrait, resetDemo, level, streak, updateSeeker } from '../store.js';
+import { esc, bar, scale, avatar } from '../ui.js';
+import { PHOTO_CHOICES } from '../people.js';
+import { mountMaps } from '../map.js';
+import { mascot } from '../mascot.js';
+import { locationCard } from './shared.js';
 
 function streakHTML() {
   const p = state.seeker;
@@ -126,10 +130,23 @@ export function render() {
   const shown = [...new Set([...f.skills, 'Communication'])];
 
   return `
-    <div class="row gap16">
-      <div class="avatar big">${esc(p.name.charAt(0).toUpperCase())}</div>
-      <div><h1 class="h1">${esc(p.name)}</h1><div class="dim">${f.emoji} ${f.name} · Level ${level()} · ${p.xp} XP · open to work</div></div>
+    <div class="card profile-hero">
+      <div class="profile-cover"></div>
+      <div class="row gap16 wrapx profile-id">
+        ${avatar(p.photo, p.name, 96, 'ring big')}
+        <div class="grow"><h1 class="h1">${esc(p.name)}</h1><div class="dim">${esc(p.resume.headline || 'Add a headline in your Resume tab')}</div>
+          <div class="dim small mt4">${f.emoji} ${f.name} · Level ${level()} · ${p.xp} XP · 📍 ${esc(p.city)} · ✅ open to work</div></div>
+        ${mascot('wink', 64, 'bob')}
+      </div>
+      <div class="label mt16">Profile photo</div>
+      <div class="photo-pick">
+        ${PHOTO_CHOICES.map((u) => `<button class="fx ${p.photo === u ? 'on' : ''}" data-action="pPhoto" data-url="${esc(u)}" title="Use this photo">${avatar(u, p.name, 44)}</button>`).join('')}
+        <label class="upload fx" title="Upload your own">📷<input type="file" accept="image/*" data-change="pUpload" hidden></label>
+      </div>
     </div>
+
+    <div class="section">Location</div>
+    ${locationCard('seeker')}
 
     <div class="section">Streak</div>
     ${streakHTML()}
@@ -157,7 +174,36 @@ export function render() {
     <p class="dim small mt8">New accounts start with some demo streak history so the streak section has something to show.</p>`;
 }
 
+export function mount(root) {
+  mountMaps(root);
+}
+
+/** Shrink an uploaded photo to 200px so it fits in local storage. */
+function resizeImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      const s = 200;
+      c.width = c.height = s;
+      const min = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, s, s);
+      resolve(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+export const changes = {
+  pUpload: async (el) => {
+    const file = el.files?.[0];
+    if (file) updateSeeker({ photo: await resizeImage(file) });
+  },
+};
+
 export const actions = {
+  pPhoto: (el) => updateSeeker({ photo: el.dataset.url }),
   pTrait: (el) => setSeekerTrait(el.dataset.key, Number(el.dataset.v)),
   pReset: () => {
     if (confirm('Reset all LockedIn demo data on this device?')) resetDemo();

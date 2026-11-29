@@ -1,170 +1,127 @@
-// Business side: post roles, see ranked candidates, describe team culture.
-import { fieldOf, POOL, SKILLS, TRAIT_HINTS, TRAITS } from '../data.js';
-import { matchRole } from '../match.js';
-import { state, addRole, respond, reachOut, setBizTrait, commit } from '../store.js';
-import { esc, chip, mini, scale, scoreBadge, shell } from '../ui.js';
+// Employer side: Soul Search, Pipeline, Team, Company. This file is the frame + Team + Company tabs.
+import { fieldOf, TRAIT_HINTS, TRAITS } from '../data.js';
+import { mascot } from '../mascot.js';
+import { coverStyle, PHOTO_CHOICES } from '../people.js';
+import { state, addTeamMember, removeTeamMember, setBizTrait, updateBiz } from '../store.js';
+import { esc, avatar, scale, shell } from '../ui.js';
+import { locationCard } from './shared.js';
+import * as Search from './biz-search.js';
+import * as Pipeline from './biz-pipeline.js';
 
-// Role form state is kept here so typing doesn't get lost when the page re-renders.
-let adding = null; // null = decide automatically
-const form = { title: '', pay: '', blurb: '', req: {} };
-let selectedRole = null;
+const member = { name: '', role: '' };
+const about = { text: null };
 
 export function bind(key, value) {
-  form[key] = value;
-  const btn = document.querySelector('[data-action="bPost"]');
-  if (btn) btn.disabled = !(form.title.trim() && Object.keys(form.req).length);
+  if (key === 'aboutText') about.text = value;
+  else if (key.startsWith('m.')) member[key.slice(2)] = value;
+  else Search.bind(key, value);
 }
 
-function rolesTab() {
-  const isAdding = adding ?? state.myRoles.length === 0;
-  const list = `
-    ${state.myRoles.length === 0 && !isAdding ? '<p class="mt16">No roles yet.</p>' : ''}
-    ${state.myRoles
-      .map(
-        (r) => `<div class="card"><div class="h2">${esc(r.title)}</div><div class="dim">${esc(r.pay || 'Pay not listed')}</div>
-        <p class="mt8">${esc(r.blurb)}</p>
-        <div class="tags">${Object.entries(r.skills).map(([k, v]) => `<span class="tag">${esc(k)} · L${v}</span>`).join('')}</div></div>`
-      )
-      .join('')}
-    ${
-      state.myRoles.length
-        ? `<button class="btn fx" data-action="tab" data-tab="candidates">See ranked candidates →</button>
-           ${isAdding ? '' : '<button class="btn ghost fx" data-action="bAdd">+ Add another role</button>'}`
-        : ''
-    }`;
-  const canPost = form.title.trim() && Object.keys(form.req).length;
-  const formHTML = isAdding
-    ? `<div class="card">
-        <div class="h2">New role</div>
-        <input class="input" id="b-title" data-bind="title" placeholder="Job title" value="${esc(form.title)}">
-        <input class="input" id="b-pay" data-bind="pay" placeholder="Pay (e.g. $60-75k)" value="${esc(form.pay)}">
-        <textarea class="input" id="b-blurb" data-bind="blurb" placeholder="What will they do day to day?">${esc(form.blurb)}</textarea>
-        <p class="dim mt12">Tap a skill to set the level this role needs (L1-L5). Tap again to raise it.</p>
-        <div class="chips">${SKILLS.map((k) => chip(form.req[k] ? `${k} · L${form.req[k]}` : k, !!form.req[k], 'bSkill', `data-k="${esc(k)}"`)).join('')}</div>
-        <button class="btn fx" data-action="bPost" data-sound="none" ${canPost ? '' : 'disabled'}>Post role</button>
-        ${state.myRoles.length ? '<button class="btn ghost fx" data-action="bCancel">Cancel</button>' : ''}
-      </div>`
-    : '';
-  return `
-    <h1 class="h1">Your roles</h1>
-    <p class="dim">Say what the job really needs. We rank people who actually have it.</p>
-    <div class="split even"><div>${list}</div><div>${formHTML}</div></div>`;
-}
-
-function candidatesTab() {
-  const biz = state.myBiz;
-  const role = state.myRoles.find((r) => r.id === selectedRole) || state.myRoles[0];
-  if (!role) return `<h1 class="h1">Candidates</h1><p class="mt12">Post a role first and your ranked candidates appear here.</p>`;
-
-  const apps = state.applications.filter((a) => a.roleId === role.id);
-  const ranked = POOL.map((c) => ({ c, m: matchRole(c, role.skills, biz) })).sort((a, b) => b.m.score - a.m.score);
-
-  return `
-    <h1 class="h1">Candidates</h1>
-    <p class="dim">Ranked by skills and fit with your team. Only people open to work appear.</p>
-    <div class="chips">${state.myRoles.map((r) => chip(r.title, r.id === role.id, 'bRole', `data-id="${esc(r.id)}"`)).join('')}</div>
-    ${
-      apps.length
-        ? `<div class="section">📥 Locked in on this role</div><div class="grid2">${apps
-            .map(
-              (a) => `<div class="card ${a.status === 'new' ? 'lit' : ''}">
-              <div class="match-head"><div class="grow"><div class="h2">${esc(a.candidateName)}</div><div class="dim">Locked in on ${esc(role.title)}</div></div>${scoreBadge(a.score)}</div>
-              ${
-                a.status === 'new'
-                  ? `<div class="btns"><button class="btn ghost fx" data-action="bRespond" data-id="${esc(a.id)}" data-s="passed" data-sound="none">Pass</button>
-                     <button class="btn fx" data-action="bRespond" data-id="${esc(a.id)}" data-s="interested" data-sound="none">Interested</button></div>`
-                  : `<p class="dim mt12" style="color:${a.status === 'interested' ? 'var(--lime)' : 'var(--dim)'}">${a.status === 'interested' ? '✅ You replied: interested' : 'You replied: passed (with feedback)'}</p>`
-              }</div>`
-            )
-            .join('')}</div>`
-        : ''
-    }
-    <div class="section">🌟 Open to work</div>
-    <div class="grid2">
-      ${ranked
-        .map(({ c, m }) => {
-          const done = state.contacted.includes(`${c.id}:${role.id}`);
-          return `<div class="card">
-            <div class="match-head"><div class="avatar" style="background:var(--card2);color:var(--text);box-shadow:none">${esc(c.name.charAt(0))}</div>
-              <div class="grow"><div class="h2">${esc(c.name)}</div><div class="dim">${esc(c.headline)}</div></div>${scoreBadge(m.score)}</div>
-            <div class="row gap12 mt12">${mini('Skills', m.skillScore)}${mini('Team fit', m.cultureScore ?? 0)}</div>
-            ${m.strengths.length ? `<p class="strength mt8">💪 ${esc(m.strengths.join(' · '))}</p>` : ''}
-            ${m.gaps.length ? `<p class="gap-note">Gaps: ${esc(m.gaps.map((g) => `${g.skill} (L${Math.floor(g.have)}/${g.need})`).join(', '))}</p>` : ''}
-            ${
-              done
-                ? '<p class="dim mt12 glow-lime">✅ Intro sent (demo). They opted in to hear from businesses.</p>'
-                : `<button class="btn fx" data-action="bReach" data-c="${esc(c.id)}" data-r="${esc(role.id)}" data-sound="none">Reach out</button>`
-            }</div>`;
-        })
-        .join('')}
-    </div>`;
-}
-
-function cultureTab() {
+function teamTab() {
   const b = state.myBiz;
+  const hired = b.team.filter((t) => t.hired);
   return `
-    <h1 class="h1">Team culture</h1>
-    <p class="dim" style="max-width:640px">Describe how your team really works. Candidates are matched against this, so honesty means fewer bad hires.</p>
-    <div class="grid2">
-      <div class="card"><div style="font-size:34px">${b.logo}</div><div class="h2 mt8">${esc(b.name)}</div><div class="dim">${esc(b.location)}</div><p class="mt8">${esc(b.about)}</p></div>
-      <div class="card">
-        ${TRAITS.map(
-          (t) => `<div style="margin-bottom:16px">${t}
-            <div class="row between dim small"><span>${TRAIT_HINTS[t][0]}</span><span>${TRAIT_HINTS[t][1]}</span></div>
-            ${scale(b.traits[t], 'bTrait', t)}</div>`
-        ).join('')}
+    <div class="card company-banner" style="${coverStyle(b.name, 1400, 360)}">
+      <div class="cover-fade"></div>
+      <div class="banner-inner"><span class="logo-tile">${b.logo}</span><div><div class="h1" style="margin:0">${esc(b.name)}</div><div class="dim">${b.team.length} people · 📍 ${esc(b.city || '')}</div></div></div>
+    </div>
+    ${hired.length ? `<div class="section">🎉 Hired through LockedIn · ${hired.length}</div><div class="team-grid">${hired.map(memberCard).join('')}</div>` : ''}
+    <div class="section">Team members</div>
+    <div class="team-grid">
+      ${b.team.filter((t) => !t.hired).map(memberCard).join('')}
+      <div class="card member add">
+        <div class="label">Add a team member</div>
+        <input class="input" id="m-name" data-bind="m.name" placeholder="Name" value="${esc(member.name)}">
+        <input class="input" id="m-role" data-bind="m.role" placeholder="Role" value="${esc(member.role)}" data-enter="tAdd">
+        <button class="btn fx" data-action="tAdd">+ Add</button>
       </div>
     </div>`;
 }
 
+const memberCard = (t) => `
+  <div class="card member ${t.hired ? 'lit' : ''}">
+    ${avatar(t.photo, t.name, 72, 'ring')}
+    <b class="mt8">${esc(t.name)}</b>
+    <div class="dim">${esc(t.role)}</div>
+    ${t.hired ? `<span class="tag lime mt8">🧩 Hired via LockedIn${t.days ? ` · ${t.days} day${t.days > 1 ? 's' : ''}` : ''}</span>` : `<button class="x" data-action="tRemove" data-id="${t.id}" title="Remove">×</button>`}
+  </div>`;
+
+function companyTab() {
+  const b = state.myBiz;
+  return `
+    <div class="page-head"><div><h1 class="h1">Company</h1><p class="dim">What candidates see, and what LockFit matches against.</p></div></div>
+    <div class="grid2">
+      <div>
+        <div class="card company-card">
+          <div class="cover" style="${coverStyle(b.name, 900, 260)}"><div class="cover-fade"></div><div class="cover-logo">${b.logo}</div></div>
+          <div class="h2 mt12">${esc(b.name)}</div>
+          <div class="dim">${fieldOf(b.field).emoji} ${fieldOf(b.field).name} · ${esc(b.location)}</div>
+          <textarea class="input" id="c-about" data-bind="aboutText">${esc(about.text ?? b.about)}</textarea>
+          <button class="btn ghost fx" data-action="cSaveAbout">Save description</button>
+        </div>
+        <div class="section">Location</div>
+        ${locationCard('biz')}
+      </div>
+      <div>
+        <div class="section" style="margin-top:0">Team culture</div>
+        <div class="card">
+          <p class="dim">How your team really works. Candidates are matched against this, so honesty means fewer bad hires.</p>
+          ${TRAITS.map(
+            (t) => `<div class="mt16">${t}<div class="row between dim small"><span>${TRAIT_HINTS[t][0]}</span><span>${TRAIT_HINTS[t][1]}</span></div>${scale(b.traits[t], 'bTrait', t)}</div>`
+          ).join('')}
+        </div>
+      </div>
+    </div>`;
+}
+
+const TABS = { search: Search, pipeline: Pipeline };
+
 export function render() {
   const b = state.myBiz;
-  const newApps = state.applications.filter((a) => a.status === 'new' && state.myRoles.some((r) => r.id === a.roleId)).length;
+  if (!b.manager && b.team?.length) b.manager = { name: b.team[0].name, role: b.team[0].role, photo: b.team[0].photo };
+  const waiting = state.apps.filter((a) => a.bizId === 'mine' && (a.stage === 'interested' || (a.stage === 'final' && a.final) || (a.stage === 'interviewed' && !a.finalInvitedAt))).length;
   const nav = [
-    { id: 'roles', icon: '📋', label: 'Roles' },
-    { id: 'candidates', icon: '🎯', label: 'Candidates', badge: newApps },
-    { id: 'culture', icon: '🏢', label: 'Team Culture', short: 'Culture' },
+    { id: 'search', icon: '🔮', label: 'Soul Search', short: 'Search' },
+    { id: 'pipeline', icon: '🧩', label: 'Pipeline', badge: waiting },
+    { id: 'team', icon: '👥', label: 'Team' },
+    { id: 'company', icon: '🏢', label: 'Company' },
   ];
-  const body = state.bizTab === 'candidates' ? candidatesTab() : state.bizTab === 'culture' ? cultureTab() : rolesTab();
+  const tab = state.bizTab in TABS || ['team', 'company'].includes(state.bizTab) ? state.bizTab : 'search';
+  const body = TABS[tab] ? TABS[tab].render() : tab === 'team' ? teamTab() : companyTab();
   return shell({
     nav,
-    tab: state.bizTab,
+    tab,
     headerRight: `<span class="pill">${b.logo} ${esc(b.name)}</span>`,
-    sidebarFooter: `<div class="card me-card"><div style="font-size:26px">${b.logo}</div><b>${esc(b.name)}</b>
-      <div class="dim">${fieldOf(b.field).emoji} ${fieldOf(b.field).name} · ${state.myRoles.length} open role${state.myRoles.length === 1 ? '' : 's'}</div></div>`,
+    sidebarFooter: `<div class="card me-card"><div class="row gap10">${avatar(b.manager?.photo, b.manager?.name || b.name, 38)}<div class="grow"><b>${esc(
+      b.manager?.name || b.name
+    )}</b><div class="dim small">${esc(b.manager?.role || 'Hiring')}</div></div></div><div class="dim small mt8">${b.logo} ${esc(b.name)} · ${state.searches.length} search${
+      state.searches.length === 1 ? '' : 'es'
+    }</div></div>`,
     body,
   });
 }
 
+export function mount() {
+  if (state.bizTab === 'pipeline') Pipeline.mount();
+}
+export function afterRender() {
+  if (state.bizTab === 'pipeline') Pipeline.afterRender();
+}
+
 export const actions = {
-  bAdd: () => {
-    adding = true;
-    commit();
+  ...Search.actions,
+  ...Pipeline.actions,
+  tAdd: () => {
+    if (!member.name.trim()) return document.getElementById('m-name')?.focus();
+    const photo = PHOTO_CHOICES[(member.name.length * 7 + state.myBiz.team.length) % PHOTO_CHOICES.length];
+    addTeamMember({ name: member.name.trim(), role: member.role.trim() || 'Team member', photo });
+    member.name = member.role = '';
   },
-  bCancel: () => {
-    adding = false;
-    commit();
+  tRemove: (el) => removeTeamMember(el.dataset.id),
+  cSaveAbout: () => {
+    if (about.text != null) updateBiz({ about: about.text });
   },
-  bSkill: (el) => {
-    const k = el.dataset.k;
-    const next = ((form.req[k] || 0) + 1) % 6;
-    if (next === 0) delete form.req[k];
-    else form.req[k] = next;
-    commit();
-  },
-  bPost: () => {
-    if (!form.title.trim() || !Object.keys(form.req).length) return;
-    addRole({ title: form.title.trim(), pay: form.pay.trim(), blurb: form.blurb.trim() || 'No description yet.', skills: { ...form.req } });
-    Object.assign(form, { title: '', pay: '', blurb: '', req: {} });
-    adding = false;
-    commit();
-  },
-  bRole: (el) => {
-    selectedRole = el.dataset.id;
-    commit();
-  },
-  bRespond: (el) => respond(el.dataset.id, el.dataset.s),
-  bReach: (el) => reachOut(POOL.find((c) => c.id === el.dataset.c), el.dataset.r),
   bTrait: (el) => setBizTrait(el.dataset.key, Number(el.dataset.v)),
 };
 
+export { mascot };

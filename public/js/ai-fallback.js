@@ -1,0 +1,210 @@
+// Built-in (non-AI) versions of every AI task, returning the same JSON shapes as the Claude prompts in server/ai.js.
+// Used when there's no API key or a call fails, so a live demo never breaks.
+import { CHALLENGES, FIELDS, SKILLS, fieldOf } from './data.js';
+import { PATHS, currentStage } from './career.js';
+import { inferReq } from './match.js';
+
+const has = (text, re) => re.test(text.toLowerCase());
+const pick = (arr, n) => arr[Math.abs(n) % arr.length];
+
+const TITLES = [
+  [/mobile|ios|android/, 'Mobile Developer'],
+  [/frontend|front-end|react|dashboard|web app/, 'Frontend Engineer'],
+  [/backend|api|server|software|developer|engineer|code/, 'Software Engineer'],
+  [/nurs|patient|clinic|hospital/, 'Registered Nurse'],
+  [/electric|wiring|panel/, 'Electrician'],
+  [/plumb/, 'Plumber'],
+  [/carpent|build|construction/, 'Carpenter'],
+  [/sales|close|quota|revenue/, 'Account Executive'],
+  [/market|brand|campaign|social/, 'Marketing Coordinator'],
+  [/design|figma|ux|ui\b/, 'Product Designer'],
+  [/writ|content|copy/, 'Content Writer'],
+  [/data|analytic|sql|dashboard/, 'Data Analyst'],
+  [/project|coordinat|operations|ops/, 'Project Coordinator'],
+  [/support|customer|service/, 'Customer Success Specialist'],
+];
+
+// Core skills for titles we can recognize, so the built-in profile doesn't depend on loose keyword hits.
+const TITLE_SKILLS = {
+  'Mobile Developer': ['Coding', 'Design', 'Problem Solving'],
+  'Frontend Engineer': ['Coding', 'Design', 'Problem Solving'],
+  'Software Engineer': ['Coding', 'Problem Solving', 'Data Analysis'],
+  'Registered Nurse': ['Patient Care', 'Safety & Trades', 'Communication'],
+  Electrician: ['Safety & Trades', 'Problem Solving', 'Customer Service'],
+  Plumber: ['Safety & Trades', 'Problem Solving', 'Customer Service'],
+  Carpenter: ['Safety & Trades', 'Problem Solving', 'Project Management'],
+  'Account Executive': ['Sales', 'Customer Service', 'Communication'],
+  'Marketing Coordinator': ['Writing', 'Design', 'Project Management'],
+  'Product Designer': ['Design', 'Communication', 'Problem Solving'],
+  'Content Writer': ['Writing', 'Communication', 'Project Management'],
+  'Data Analyst': ['Data Analysis', 'Problem Solving', 'Communication'],
+  'Project Coordinator': ['Project Management', 'Communication', 'Leadership'],
+  'Customer Success Specialist': ['Customer Service', 'Communication', 'Problem Solving'],
+};
+
+function soulSearch({ vision = '', field = 'tech' }) {
+  const v = vision.toLowerCase();
+  const matchedTitle = (TITLES.find(([re]) => re.test(v)) || [])[1];
+  let skills = {};
+  if (matchedTitle) for (const s of TITLE_SKILLS[matchedTitle]) skills[s] = 3;
+  else skills = inferReq(vision);
+  if (!Object.keys(skills).length) for (const s of fieldOf(field).skills.slice(0, 3)) skills[s] = 3;
+  const level = has(v, /junior|entry|apprentice|new grad|student|intern/) ? 2 : has(v, /senior|expert|principal|veteran|10\+|years of/) ? 4 : 3;
+  for (const k of Object.keys(skills)) skills[k] = level;
+  if (!skills.Communication) skills.Communication = Math.max(2, level - 1);
+  const traits = { Collaboration: 3, Independence: 3, Pace: 3, Structure: 3 };
+  if (has(v, /fast|startup|move quick|ship|hustle|scrappy/)) traits.Pace = 5;
+  if (has(v, /calm|careful|steady|patient|thorough/)) traits.Pace = 2;
+  if (has(v, /team|collaborat|together|pair/)) traits.Collaboration = 5;
+  if (has(v, /independent|autonom|ownership|self-start|own it/)) traits.Independence = 5;
+  if (has(v, /process|structured|organized|detail|safety|compliance/)) traits.Structure = 5;
+  if (has(v, /scrappy|chaos|flexible|wear many hats/)) traits.Structure = 1;
+  const title = matchedTitle || `${fieldOf(field).name} Specialist`;
+  const top = Object.keys(skills).slice(0, 2).join(' and ');
+  return {
+    title,
+    summary: `A ${level >= 4 ? 'senior' : level <= 2 ? 'junior' : 'mid-level'} ${title.toLowerCase()} who will help bring your vision to life.`,
+    skills,
+    traits,
+    remoteOk: has(v, /remote|anywhere|distributed/),
+    persona: `Someone strong in ${top} who ${traits.Pace >= 4 ? 'loves moving fast' : traits.Pace <= 2 ? 'takes pride in careful, steady work' : 'balances speed and care'} and ${
+      traits.Collaboration >= 4 ? 'lights up working with a team' : traits.Independence >= 4 ? 'thrives with real ownership' : 'communicates clearly'
+    }. They'd read your vision and think “that’s exactly what I want to build.”`,
+  };
+}
+
+function dreamJob({ field = 'tech', skills = {}, traits = {}, city = 'Vancouver', km = 25, remote = false, target }) {
+  const path = PATHS[field];
+  const at = currentStage(path, skills);
+  const stage = path[Math.max(at + 1, Math.min(target ?? at + 1, path.length - 1))] || path[path.length - 1];
+  const vibe = [
+    traits.Pace >= 4 ? 'fast-moving' : traits.Pace <= 2 ? 'calm, well-established' : 'steady, growing',
+    traits.Collaboration >= 4 ? 'tight-knit' : traits.Independence >= 4 ? 'high-ownership' : 'friendly',
+  ];
+  const strengths = Object.entries(skills).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const gaps = Object.entries(stage.skills).filter(([k, need]) => (skills[k] || 0) < need);
+  return {
+    title: stage.title,
+    companyType: `${vibe[0]} ${fieldOf(field).name.toLowerCase()} team`,
+    pitch: `You'd join a ${vibe.join(', ')} team as a ${stage.title}. You'd do work that plays to your strengths and stretches you just enough to keep growing.`,
+    dayInLife: stage.milestones.map((m) => m.replace(/^(\w)/, (c) => c.toUpperCase())),
+    whyYou: strengths.map(([k, v]) => `${k} at L${v.toFixed(1)}, verified by your daily grind`),
+    skillsToBuild: (gaps.length ? gaps : Object.entries(stage.skills).slice(0, 1)).slice(0, 3).map(([skill, level]) => ({ skill, level })),
+    where: remote ? `Remote, or within ${km} km of ${city}` : `Within ${km} km of ${city}`,
+    pay: stage.pay,
+  };
+}
+
+function test({ skills = {} }) {
+  const wanted = Object.keys(skills);
+  const pool = [...CHALLENGES.filter((c) => wanted.includes(c.skill)), ...CHALLENGES.filter((c) => !wanted.includes(c.skill) && c.field === 'all')];
+  const rest = CHALLENGES.filter((c) => !pool.includes(c));
+  const chosen = [...pool, ...rest].slice(0, 5);
+  return { questions: chosen.map((c) => ({ skill: c.skill, q: c.question, code: c.code || '', options: c.options, answer: c.answer, explain: c.explain })) };
+}
+
+function interviewQuestions({ mode, name = 'there', title = 'this role', manager = 'the hiring manager', company = 'our team' }) {
+  if (mode === 'culture')
+    return {
+      greeting: `Hi ${name}, I'm ${manager} from ${company}. Congrats on making the final round! This is a relaxed chat about how you like to work.`,
+      questions: [
+        'What kind of team do you do your best work in, and why?',
+        'Tell me about a time you got feedback that was hard to hear. What did you do with it?',
+        `What would make you excited to come to work as our ${title} on a Monday morning?`,
+      ],
+      closing: 'Thanks so much. You’ll hear back from us very soon, and on LockedIn that’s a promise.',
+    };
+  return {
+    greeting: `Hi ${name}! I'm Ava, LockedIn's AI interviewer. Three quick questions about how you communicate. Answer out loud, just like a real conversation.`,
+    questions: [
+      `Tell me a bit about yourself, and what caught your eye about the ${title} role.`,
+      'Describe a time you explained something complicated to someone without your background. How did you make sure they got it?',
+      'Tell me about a disagreement with a teammate or a customer. What happened, and how did you handle it?',
+    ],
+    closing: 'That’s a wrap! Your answers go straight to the employer, ranked fairly against everyone else.',
+  };
+}
+
+function interviewAck({ answer = '' }) {
+  const words = answer.trim().split(/\s+/).filter(Boolean).length;
+  if (words < 12) return { reply: 'Thanks. When you can, add a specific example. It really helps.' };
+  return { reply: pick(['Thanks, that was a really clear example.', 'Got it. I like how you walked through that step by step.', 'Great detail, thank you.', 'Love that. Thanks for being specific.'], words) };
+}
+
+function interviewScore({ qa = [] }) {
+  const STRUCT = /\b(first|then|after|because|so that|result|learned|for example|situation|in the end|which meant|i decided|we decided)\b/gi;
+  const FILLER = /\b(um+|uh+|like,|you know|kind of|sort of)\b/gi;
+  const parts = qa.map(({ a = '' }) => {
+    const words = a.trim().split(/\s+/).filter(Boolean).length;
+    const length = words === 0 ? 0 : words < 25 ? 15 : words < 50 ? 28 : words <= 220 ? 40 : 32;
+    const structure = Math.min(30, (a.match(STRUCT) || []).length * 7);
+    const specifics = Math.min(15, (a.match(/\d+/g) || []).length * 5 + (/\b(i|we) (built|led|fixed|helped|shipped|explained|asked)\b/i.test(a) ? 6 : 0));
+    const filler = Math.min(12, (a.match(FILLER) || []).length * 3);
+    return { words, length, structure, specifics, filler };
+  });
+  const avg = (f) => (parts.length ? parts.reduce((n, p) => n + f(p), 0) / parts.length : 0);
+  const clarity = Math.round(Math.max(30, Math.min(97, 45 + avg((p) => p.length) - avg((p) => p.filler))));
+  const structure = Math.round(Math.max(30, Math.min(97, 45 + avg((p) => p.structure) * 1.6)));
+  const confidence = Math.round(Math.max(30, Math.min(97, 50 + avg((p) => p.specifics) * 2 + avg((p) => Math.min(p.words, 150)) / 10)));
+  const score = Math.round(clarity * 0.4 + structure * 0.35 + confidence * 0.25);
+  const best = qa.reduce((b, x) => ((x.a || '').length > (b.a || '').length ? x : b), qa[0] || { a: '' });
+  return {
+    score,
+    clarity,
+    structure,
+    confidence,
+    feedback:
+      structure < 60
+        ? 'Clear and genuine. Next time, try a simple structure: the situation, what you did, and what happened as a result.'
+        : 'Well structured and easy to follow. Adding one concrete number or outcome per story would make it even stronger.',
+    highlight: (best.a || '').split(/[.!?]/)[0].slice(0, 120) || 'Showed up and gave it a real go.',
+  };
+}
+
+function resumeReview({ resume = {}, skills = {}, stage = '', target = '', gaps = [] }) {
+  const exp = resume.experience || [];
+  const bullets = exp.flatMap((e) => e.bullets || []);
+  const withNumbers = bullets.filter((b) => /\d/.test(b)).length;
+  let score = 45;
+  if ((resume.summary || '').length > 100) score += 10;
+  if (resume.headline) score += 5;
+  score += Math.min(20, exp.length * 10);
+  score += Math.min(10, withNumbers * 5);
+  if (resume.education) score += 5;
+  const verified = Object.values(skills).filter((v) => v >= 3).length;
+  score += Math.min(5, verified * 2);
+  score = Math.min(96, score);
+  const strengths = [];
+  if (verified) strengths.push(`${verified} verified skill${verified > 1 ? 's' : ''} at L3+, backed by daily practice, not self-claims`);
+  if (exp.length) strengths.push(`Real experience listed (${exp.length} role${exp.length > 1 ? 's' : ''})`);
+  if (resume.education) strengths.push('Education is clear and easy to scan');
+  if (!strengths.length) strengths.push('A clean start: plenty of room to tell your story');
+  const improvements = [];
+  if ((resume.summary || '').length < 100) improvements.push({ issue: 'Your summary is short', fix: 'Write 2 sentences: who you are + the one result you’re proudest of + what you want next.' });
+  if (withNumbers < bullets.length || !bullets.length) improvements.push({ issue: 'Bullets without numbers', fix: 'Turn “Helped customers” into “Resolved 40+ customer issues a week with a 95% satisfaction score.”' });
+  if (exp.length < 2) improvements.push({ issue: 'Only one experience', fix: 'Add a project, volunteer role, or school work. Anything where you shipped something real counts.' });
+  improvements.push({ issue: 'Headline is generic', fix: `Lead with your target: “Aspiring ${target || 'professional'} · ${Object.keys(skills).filter((k) => skills[k] >= 2).slice(0, 2).join(' · ')}”` });
+  return {
+    score,
+    summary: score >= 80 ? 'Strong resume. A few tweaks and it’s interview-ready.' : score >= 65 ? 'Solid foundation. Numbers and a sharper summary will make it pop.' : 'Good start. Let’s add proof of what you can do.',
+    strengths: strengths.slice(0, 3),
+    improvements: improvements.slice(0, 3),
+    careerLinks: (gaps.length ? gaps : [{ skill: 'Communication', need: 3 }]).slice(0, 2).map((g) => ({
+      text: `Your north star (${target}) needs ${g.skill} L${g.need}. A resume project that shows ${g.skill} proves it to employers before the test.`,
+      goal: `Build a project that proves ${g.skill}`,
+    })),
+  };
+}
+
+function rankNotes({ candidates = [] }) {
+  const notes = {};
+  for (const c of candidates) {
+    const parts = [['test', c.test], ['interview', c.interview], ['fit', c.fit]].sort((a, b) => b[1] - a[1]);
+    const label = { test: 'proficiency test', interview: 'communication', fit: 'skills and culture fit' };
+    notes[c.id] = `Strongest on ${label[parts[0][0]]} (${parts[0][1]}); ${parts[2][1] < 60 ? `${label[parts[2][0]]} is the weak spot` : 'solid across the board'}.`;
+  }
+  return { notes };
+}
+
+export const FALLBACK = { soulSearch, dreamJob, test, interviewQuestions, interviewAck, interviewScore, resumeReview, rankNotes };
+export { SKILLS, FIELDS };

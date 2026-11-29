@@ -4,7 +4,10 @@ import { currentStage, PATHS } from '../career.js';
 import { matchRole } from '../match.js';
 import { TIER_NAMES } from '../tasks.js';
 import { state, solve, roles, getBiz, streak } from '../store.js';
-import { esc, bar, scoreBadge, tag, burst, floatUp } from '../ui.js';
+import { esc, bar, scoreBadge, tag, burst, floatUp, avatar, timeLeft } from '../ui.js';
+import { lockieSays, tipOfDay } from '../mascot.js';
+import { myApps, now } from '../store.js';
+import { todayNum } from '../streak.js';
 
 function taskRow(t, done) {
   return `
@@ -15,6 +18,21 @@ function taskRow(t, done) {
       <div class="tags">${tag(t.skill)}${tag(TIER_NAMES[t.tier])}${tag(`⏱ ${t.minutes} min`)}${tag(`+${t.xp} XP`, true)}</div>
     </span>
   </button>`;
+}
+
+/** Offers waiting on you, shown at the top of Today. */
+function nudges() {
+  const todo = myApps().filter((a) => ['offered', 'matched', 'tested'].includes(a.stage) || (a.stage === 'final' && !a.final));
+  return todo
+    .map((a) => {
+      const biz = getBiz(a.bizId);
+      const what = { offered: `accept within ${timeLeft(a.acceptBy - now())}`, matched: 'step 1: written test', tested: 'step 2: AI interview', final: 'step 3: final culture chat' }[a.stage];
+      return `<button class="card nudge fx" data-action="tab" data-tab="matches">
+        <span class="logo-tile sm">${biz.logo}</span>
+        <span class="grow"><b>${esc(a.roleTitle)} · ${esc(biz.name)}</b><div class="dim">🧩 Your LockedIn offer: ${what}</div></span>
+        <span class="glow-lime">Go →</span></button>`;
+    })
+    .join('');
 }
 
 export function render() {
@@ -44,8 +62,13 @@ export function render() {
   return `
   <div class="split">
     <div>
-      <h1 class="h1">${greet}, ${esc(p.name)} 👋</h1>
-      <p class="dim">${f.emoji} ${f.name} · today's list targets your weakest skills so your matches improve fastest</p>
+      <div class="row gap16 today-head">
+        ${avatar(p.photo, p.name, 56, 'ring')}
+        <div class="grow"><h1 class="h1">${greet}, ${esc(p.name)} 👋</h1>
+        <p class="dim">${f.emoji} ${f.name} · today's list targets your weakest skills so your matches improve fastest</p></div>
+      </div>
+      ${lockieSays(allDone ? 'You crushed today! Go check your matches. They just got better. 🎉' : tipOfDay(todayNum()), allDone ? 'cheer' : 'happy')}
+      ${nudges()}
 
       <div class="card row gap16 ${allDone ? 'lit' : st.atRisk ? 'risk' : ''}">
         <div class="ring ${done.length ? 'on' : ''}">${done.length}/${tasks.length}</div>
@@ -64,7 +87,7 @@ export function render() {
     <div style="padding-top:42px">
       ${
         best
-          ? `<button class="card fx ${best.m.score >= 75 ? 'lit' : ''}" data-action="tab" data-tab="perfect">
+          ? `<button class="card fx ${best.m.score >= 75 ? 'lit' : ''}" data-action="tab" data-tab="matches">
         <div class="label">Your top match right now</div>
         <div class="row gap10 mt8"><span style="font-size:32px">${best.b.logo}</span>
           <span class="grow"><div class="h2">${esc(best.r.title)}</div><div class="dim">${esc(best.b.name)}</div></span>${scoreBadge(best.m.score)}</div>

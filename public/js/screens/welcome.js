@@ -1,7 +1,10 @@
 // Landing page + sign-up for job seekers and businesses.
 import { FIELDS } from '../data.js';
 import { state, startSeeker, startBusiness, commit, DEFAULT_TRAITS } from '../store.js';
-import { esc, logo, chip } from '../ui.js';
+import { esc, logo, chip, avatar } from '../ui.js';
+import { mascot } from '../mascot.js';
+import { CITY_NAMES } from '../places.js';
+import { CANDIDATES, PHOTO_CHOICES } from '../people.js';
 
 const LOGOS = ['🏢', '🏥', '🛠️', '🎨', '☕', '📦', '🌱', '🚀'];
 const FEATURES = [
@@ -12,14 +15,14 @@ const FEATURES = [
 ];
 
 let step = 'pick'; // 'pick' | 'seeker' | 'business'
-const form = { name: '', field: 'tech', bName: '', bLoc: '', bAbout: '', bLogo: LOGOS[0], bField: 'business' };
+const form = { name: '', field: 'tech', city: 'Vancouver', bName: '', bLoc: '', bAbout: '', bLogo: LOGOS[0], bField: 'business', bCity: 'Vancouver' };
 let prefilled = false;
 
 function prefill() {
   if (prefilled) return;
   prefilled = true;
-  if (state.seeker) Object.assign(form, { name: state.seeker.name, field: state.seeker.field });
-  if (state.myBiz) Object.assign(form, { bName: state.myBiz.name, bLoc: state.myBiz.location, bAbout: state.myBiz.about, bLogo: state.myBiz.logo, bField: state.myBiz.field });
+  if (state.seeker) Object.assign(form, { name: state.seeker.name, field: state.seeker.field, city: state.seeker.city || 'Vancouver' });
+  if (state.myBiz) Object.assign(form, { bName: state.myBiz.name, bLoc: state.myBiz.location, bAbout: state.myBiz.about, bLogo: state.myBiz.logo, bField: state.myBiz.field, bCity: state.myBiz.city || 'Vancouver' });
 }
 
 /** Typing in inputs updates the form and enables/disables the submit buttons without re-rendering. */
@@ -31,12 +34,17 @@ export function bind(key, value) {
 const fieldChips = (value, which) =>
   `<div class="chips">${FIELDS.map((f) => chip(`${f.emoji} ${f.name}`, value === f.id, 'wField', `data-f="${f.id}" data-which="${which}"`)).join('')}</div>`;
 
+const citySelect = (key, value) =>
+  `<select class="input" data-change="wCity" data-key="${key}">${CITY_NAMES.map((c) => `<option ${c === value ? 'selected' : ''}>${c}</option>`).join('')}</select>`;
+
 function panel() {
   if (step === 'seeker')
     return `
     <div class="card">
       <div class="h2">What should we call you?</div>
       <input class="input" id="w-name" data-bind="name" data-enter="wStartSeeker" placeholder="Your name" value="${esc(form.name)}" autocomplete="given-name">
+      <div class="h2 mt16">Where do you want to work?</div>
+      ${citySelect('city', form.city)}
       <div class="h2 mt16">Your field</div>
       <div class="dim">Sets your daily tasks and job feed.</div>
       ${fieldChips(form.field, 'seeker')}
@@ -49,7 +57,8 @@ function panel() {
     <div class="card">
       <div class="h2">Your business</div>
       <input class="input" id="w-bname" data-bind="bName" placeholder="Business name" value="${esc(form.bName)}">
-      <input class="input" id="w-bloc" data-bind="bLoc" placeholder="Location (e.g. Vancouver · Hybrid)" value="${esc(form.bLoc)}">
+      ${citySelect('bCity', form.bCity)}
+      <input class="input" id="w-bloc" data-bind="bLoc" placeholder="Work setup (e.g. Hybrid, 3 days in office)" value="${esc(form.bLoc)}">
       <textarea class="input" id="w-babout" data-bind="bAbout" placeholder="What does your team do and what is it like to work there?">${esc(form.bAbout)}</textarea>
       <div class="logo-pick">${LOGOS.map((l) => `<button class="fx ${form.bLogo === l ? 'on' : ''}" data-action="wLogo" data-l="${l}">${l}</button>`).join('')}</div>
       <div class="h2 mt16">Industry</div>
@@ -80,7 +89,12 @@ export function render() {
   <div class="welcome" id="content">
     <div class="inner">
       <div>
-        ${logo()}
+        <div class="row between">${logo()}</div>
+        <div class="hero-art">
+          ${mascot('cheer', 150, 'bob')}
+          <div class="faces">${[...CANDIDATES.slice(0, 7).map((c) => c.photo), PHOTO_CHOICES[2]].map((u, i) => `<span class="face f${i}">${avatar(u, '•', 54 - (i % 3) * 8)}</span>`).join('')}</div>
+          <div class="hero-chip c1">🧩 LockFit 94%</div><div class="hero-chip c2">🔥 21-day streak</div><div class="hero-chip c3">⚡ Hired in 4 days</div>
+        </div>
         <h1 class="hero-title">Stop applying.<br><span class="glow-lime">Start matching.</span></h1>
         <p class="hero-sub">LinkedIn turned into a feed. LockedIn is its afterlife: grow your career a few minutes a day, and get matched with businesses that actually want your skills and the way you work.</p>
         <div class="features">
@@ -95,6 +109,10 @@ export function render() {
 export function mount() {
   document.getElementById(step === 'seeker' ? 'w-name' : step === 'business' ? 'w-bname' : '')?.focus();
 }
+
+export const changes = {
+  wCity: (el) => (form[el.dataset.key] = el.value),
+};
 
 export const actions = {
   wStep: (el) => {
@@ -114,7 +132,7 @@ export const actions = {
   wStartSeeker: () => {
     if (!form.name.trim()) return;
     step = 'pick';
-    startSeeker(form.name.trim(), form.field);
+    startSeeker(form.name.trim(), form.field, form.city);
   },
   wContinue: () => startSeeker(state.seeker.name, state.seeker.field),
   wStartBiz: () => {
@@ -123,7 +141,10 @@ export const actions = {
     startBusiness({
       name: form.bName.trim(),
       logo: form.bLogo,
-      location: form.bLoc.trim() || 'Location not set',
+      location: `${form.bCity}${form.bLoc.trim() ? ' · ' + form.bLoc.trim() : ''}`,
+      city: form.bCity,
+      km: state.myBiz?.km || 30,
+      remote: state.myBiz?.remote ?? false,
       about: form.bAbout.trim() || 'No description yet.',
       field: form.bField,
       traits: state.myBiz?.traits ?? { ...DEFAULT_TRAITS },
